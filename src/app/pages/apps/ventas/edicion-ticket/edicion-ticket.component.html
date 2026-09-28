@@ -124,6 +124,16 @@
           <div class="devolucion-message">
             Devolver al usuario: {{ formatCurrency(getDiferenciaAbsoluta()) }}
           </div>
+          <mat-form-field appearance="outline" class="of-devolucion">
+            <mat-label>Devolver desde</mat-label>
+            <mat-select
+              [value]="origenFondosId"
+              (selectionChange)="origenFondosId = $event.value">
+              @for (origen of origenesDevolucion; track origen.id) {
+                <mat-option [value]="origen.id">{{ origen.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
           <div class="finalizar-button-container">
             <button
               mat-flat-button
@@ -131,9 +141,9 @@
               type="button"
               class="finalizar-button"
               (click)="
-                onFinalizar(); $event.stopPropagation(); $event.preventDefault()
+                onDevolver(); $event.stopPropagation(); $event.preventDefault()
               "
-              [disabled]="false"
+              [disabled]="origenFondosId == null || totalRecibo <= 0"
               style="pointer-events: auto; z-index: 1000">
               Finalizar
             </button>

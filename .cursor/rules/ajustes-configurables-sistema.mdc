@@ -1,0 +1,19 @@
+---
+description: Ajustes configurables del sistema — modal admin sobre configuracion_app
+globs: "**/ajustes-configurables/**,**/toolbar-user-dropdown.component.ts,**/configuration.service.ts,**/ConfiguracionApp.java"
+alwaysApply: false
+---
+
+# Ajustes configurables del sistema
+
+OpenSpec: `prompts-general-pos/openspec/specs/ajustes-configurables-sistema/spec.md`  
+Narrativo: `prompts-general-pos/contextos-ia/ajustes-configurables-sistema.md`  
+QA: `CONTEXTO-TESTER-POS.md` §4.16 / §10.12
+
+## Reglas
+
+1. Menú de usuario → **Configuración y mantenimiento**, solo administrador. Modal, no ruta.
+2. Label = `leyenda`. Si viene vacía, label = `key`. No mostrar `key` como columna. No editar `key` ni `leyenda`.
+3. **Guardar cambios** solo con dirty y valores no vacíos de hasta 1000 caracteres.
+4. Persistencia: `PUT /configuracion-app/key/{key}` `{ value }`. Luego el mismo sync de `localStorage` del login.
+5. Al cambiar comportamiento: actualizar la triple (spec + narrativo + §4.16 / §10.12).

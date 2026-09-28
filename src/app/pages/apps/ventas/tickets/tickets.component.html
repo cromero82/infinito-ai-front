@@ -25,6 +25,7 @@
                   <mat-label>Buscar producto</mat-label>
                   <input
                     #productSearchInput
+                    id="productSearchInput"
                     matInput
                     [formControl]="recibo.productSearchCtrl"
                     (keydown.enter)="onProductSearchEnterKeydown($event)"

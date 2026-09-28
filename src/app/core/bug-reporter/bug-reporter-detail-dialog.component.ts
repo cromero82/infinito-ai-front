@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -15,6 +15,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import {
+  applyRequestTrazabilidad,
   BugReporterService,
   CapturedRequest
 } from './bug-reporter.service';
@@ -55,7 +56,7 @@ const EDITABLE_ROOT_SECTIONS: { path: string; label: string }[] = [
   templateUrl: './bug-reporter-detail-dialog.component.html',
   styleUrl: './bug-reporter-detail-dialog.component.scss'
 })
-export class BugReporterDetailDialogComponent implements OnInit {
+export class BugReporterDetailDialogComponent implements OnInit, OnDestroy {
   private readonly service = inject(BugReporterService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -75,7 +76,12 @@ export class BugReporterDetailDialogComponent implements OnInit {
   sections: JsonSectionItem[] = [];
 
   ngOnInit(): void {
+    this.service.suspendCapture();
     this.reload();
+  }
+
+  ngOnDestroy(): void {
+    this.service.resumeCapture();
   }
 
   reload(): void {
@@ -99,7 +105,7 @@ export class BugReporterDetailDialogComponent implements OnInit {
       return;
     }
     this.selectedId = id;
-    this.draft = entry;
+    this.draft = applyRequestTrazabilidad(entry);
     this.jsonError = null;
     this.syncJsonFromDraft();
     this.rebuildSections();

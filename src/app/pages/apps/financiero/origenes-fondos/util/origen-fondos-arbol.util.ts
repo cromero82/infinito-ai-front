@@ -95,7 +95,7 @@ export function saldoOrigenConVentasSinCorte(
     ledger,
     ventasSinCorte,
     parcial: ledger + ventasSinCorte,
-    mostrarDesglose: aplica && ventasSinCorte !== 0
+    mostrarDesglose: aplica && (ventasSinCorte !== 0 || ledger !== 0)
   };
 }
 

@@ -93,6 +93,7 @@ import {
 import { FrontendActivityBufferService } from '../../../../core/monitoring/frontend-activity-buffer.service';
 import { sanitizeActividadTexto } from '../../../../core/monitoring/frontend-ui-activity.util';
 import { GuiaEnLineaService } from '../../../../core/components/guia-en-linea';
+import { AccesoTecladoService } from '../service/acceso-teclado.service';
 import { TicketsPosFocusService } from './tickets-pos-focus.service';
 const LAST_TICKET_ID_KEY = 'last-ticket-id';
 const FORCED_SELECTION_TICKET_ID_KEY = 'forced-selection-ticket-id';
@@ -242,6 +243,7 @@ export class TicketsComponent
 
   private readonly actividadUi = inject(FrontendActivityBufferService);
   private readonly posFocus = inject(TicketsPosFocusService);
+  private readonly accesoTeclado = inject(AccesoTecladoService);
 
   constructor(
     private ticketsService: TicketsService,
@@ -260,6 +262,7 @@ export class TicketsComponent
   ) {}
 
   ngOnInit(): void {
+    this.accesoTeclado.activarTickets();
     this.estiloTickets = this.getEstiloTicketsFromStorage();
     this.imprimirReciboActivo = this.getImprimirReciboFromStorage();
     this.establecimientoService.loadActual().subscribe({
@@ -428,6 +431,7 @@ export class TicketsComponent
   }
 
   ngOnDestroy(): void {
+    this.accesoTeclado.detener();
     this.enabledPosFocusListeners = false;
     this.posFocus.disable();
     this.recentPrintedRecibosSubscription?.unsubscribe();

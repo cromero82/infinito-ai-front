@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import {
   EdicionReciboDetalleService,
   EdicionReciboDetalleDto
@@ -18,8 +20,17 @@ import { ReciboDetalleDto } from '../service/recibo-detalle.service';
 import { ReciboDto } from '../service/recibo.service';
 import { MetodoPagoDto } from '../service/metodo-pago.service';
 import { MetodosPagoComponent } from '../metodos-pago/metodos-pago.component';
+import {
+  OrigenFondosDto,
+  OrigenFondosService
+} from '../../financiero/origenes-fondos/service/origen-fondos.service';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+
+export interface DevolucionEdicionEvent {
+  origenFondosId: number;
+  totalNuevo: number;
+}
 
 export interface CambioDetalle {
   tipo: 'agregado' | 'eliminado' | 'modificado';
@@ -33,7 +44,7 @@ export interface CambioDetalle {
 
 @Component({
   selector: 'edicion-ticket',
-  imports: [MetodosPagoComponent, MatButtonModule],
+  imports: [MetodosPagoComponent, MatButtonModule, MatFormFieldModule, MatSelectModule],
   templateUrl: './edicion-ticket.component.html',
   styleUrls: ['./edicion-ticket.component.scss']
 })
@@ -47,6 +58,10 @@ export class EdicionTicketComponent implements OnInit, OnChanges, OnDestroy {
     valorReferencia: number | null;
   }>();
   @Output() finalizar = new EventEmitter<void>();
+  @Output() devolver = new EventEmitter<DevolucionEdicionEvent>();
+
+  origenesDevolucion: OrigenFondosDto[] = [];
+  origenFondosId: number | null = null;
 
   edicionDetalles: EdicionReciboDetalleDto[] = [];
   cambios: CambioDetalle[] = [];
@@ -60,13 +75,29 @@ export class EdicionTicketComponent implements OnInit, OnChanges, OnDestroy {
   private destroy$ = new Subject<void>();
 
   constructor(
-    private edicionReciboDetalleService: EdicionReciboDetalleService
+    private edicionReciboDetalleService: EdicionReciboDetalleService,
+    private origenFondosService: OrigenFondosService
   ) {}
 
   ngOnInit(): void {
     if (this.reciboId) {
       this.loadEdicionDetalles();
     }
+    this.origenFondosService
+      .findAll()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (lista) => {
+          this.origenesDevolucion = (lista ?? []).filter(
+            (o) => o.activo !== false && o.estado !== 'archivado'
+          );
+          this.origenFondosId = this.elegirOrigenDefault(this.origenesDevolucion);
+        },
+        error: () => {
+          this.origenesDevolucion = [];
+          this.origenFondosId = null;
+        }
+      });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -229,5 +260,27 @@ export class EdicionTicketComponent implements OnInit, OnChanges, OnDestroy {
 
   onFinalizar(): void {
     this.finalizar.emit();
+  }
+
+  onDevolver(): void {
+    if (this.origenFondosId == null || this.totalRecibo <= 0) {
+      return;
+    }
+    this.devolver.emit({
+      origenFondosId: this.origenFondosId,
+      totalNuevo: this.totalRecibo
+    });
+  }
+
+  private elegirOrigenDefault(lista: OrigenFondosDto[]): number | null {
+    const norm = (nombre: string) => nombre.toLowerCase().replace(/\s+/g, '');
+    const caja = lista.find((o) => {
+      const n = norm(o.nombre ?? '');
+      return n === 'caja:efectivo' || n === 'cajaefectivo';
+    });
+    if (caja) {
+      return caja.id;
+    }
+    return lista.find((o) => o.metodoPagoId === 1)?.id ?? lista[0]?.id ?? null;
   }
 }

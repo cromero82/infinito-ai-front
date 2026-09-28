@@ -186,10 +186,12 @@
                             {{ svRaiz.ledger | currency: 'COP':'symbol-narrow':'1.0-0' }}
                             <span class="etiqueta">movimientos</span>
                           </span>
-                          <span class="linea-tickets">
-                            + {{ svRaiz.ventasSinCorte | currency: 'COP':'symbol-narrow':'1.0-0' }}
-                            <span class="etiqueta">tickets sin corte</span>
-                          </span>
+                          @if (svRaiz.ventasSinCorte !== 0) {
+                            <span class="linea-tickets">
+                              + {{ svRaiz.ventasSinCorte | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                              <span class="etiqueta">tickets sin corte</span>
+                            </span>
+                          }
                           <span class="saldo parcial" [ngClass]="saldoClass(svRaiz.parcial)">
                             {{ svRaiz.parcial | currency: 'COP':'symbol-narrow':'1.0-0' }}
                             <span class="etiqueta-parcial">total parcial</span>

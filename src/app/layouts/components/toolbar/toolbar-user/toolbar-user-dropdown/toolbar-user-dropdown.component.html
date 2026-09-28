@@ -58,8 +58,8 @@
       @if (item.submenu) {
         <div
           [matMenuTriggerFor]="
-            item.id === '6'
-              ? copiasSeguridadMenu
+            item.id === '12'
+              ? configMantenimientoMenu
               : item.id === '10'
                 ? dominiosMenu
                 : null
@@ -81,6 +81,33 @@
       }
     }
   </div>
+
+  <mat-menu #configMantenimientoMenu="matMenu" xPosition="after" yPosition="below">
+    <a (click)="close()" mat-menu-item routerLink="/apps/tickets/configuracion-establecimiento">
+      <mat-icon svgIcon="mat:store"></mat-icon>
+      <span>Datos del negocio</span>
+    </a>
+    <a (click)="close()" mat-menu-item routerLink="/apps/gestion-usuarios">
+      <mat-icon svgIcon="mat:security"></mat-icon>
+      <span>Actividad de Usuarios</span>
+    </a>
+    <button (click)="openAjustesConfigurables()" mat-menu-item>
+      <mat-icon svgIcon="mat:settings"></mat-icon>
+      <span>Ajustes configurables del sistema</span>
+    </button>
+    <a (click)="close()" mat-menu-item routerLink="/apps/logs-errores">
+      <mat-icon svgIcon="mat:bug_report"></mat-icon>
+      <span>Logs y errores</span>
+    </a>
+    <button [matMenuTriggerFor]="copiasSeguridadMenu" mat-menu-item>
+      <mat-icon svgIcon="mat:backup"></mat-icon>
+      <span>Copias de seguridad</span>
+    </button>
+    <a (click)="close()" mat-menu-item routerLink="/apps/cargue-productos">
+      <mat-icon svgIcon="mat:upload_file"></mat-icon>
+      <span>Carga de productos</span>
+    </a>
+  </mat-menu>
 
   <!-- Submenú de Copias de Seguridad -->
   <mat-menu #copiasSeguridadMenu="matMenu" xPosition="after" yPosition="below">
@@ -112,6 +139,10 @@
       <mat-icon svgIcon="mat:payments"></mat-icon>
       <span>Métodos de pago</span>
     </button>
+    <a (click)="close()" mat-menu-item routerLink="/apps/clientes/list">
+      <mat-icon svgIcon="mat:people"></mat-icon>
+      <span>Gestión de clientes del establecimiento</span>
+    </a>
   </mat-menu>
 
   <div class="dropdown-footer flex items-center justify-end">

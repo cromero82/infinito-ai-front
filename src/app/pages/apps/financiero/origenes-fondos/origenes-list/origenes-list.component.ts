@@ -1386,6 +1386,8 @@ export class OrigenesListComponent implements OnInit, OnDestroy {
       ENTRADA_COBRANZA: 'mat:request_quote',
       TRASLADO: 'mat:swap_horiz',
       SALIDA_EGRESO: 'mat:money_off',
+      SALIDA_DEVOLUCION_VENTA: 'mat:money_off',
+      ENTRADA_CRUCE_DEVOLUCION_VENTA: 'mat:add_circle',
       SALIDA_DEVOLUCION_PRESTAMO: 'mat:undo',
       AJUSTE_SALDO: 'mat:tune',
       AJUSTE_CIERRE: 'mat:balance',
@@ -1412,6 +1414,8 @@ export class OrigenesListComponent implements OnInit, OnDestroy {
       ENTRADA_COBRANZA: 'Cobranza',
       TRASLADO: 'Traslado',
       SALIDA_EGRESO: 'Egreso',
+      SALIDA_DEVOLUCION_VENTA: 'Devolución de venta',
+      ENTRADA_CRUCE_DEVOLUCION_VENTA: 'Ingreso por devolución en otro origen',
       AJUSTE_SALDO: 'Ajuste',
       AJUSTE_CIERRE: 'Ajuste cierre',
       REVERSO_TRASLADO_DISTRIBUCION: 'Reverso distribución'

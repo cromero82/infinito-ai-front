@@ -200,6 +200,7 @@ export class HistorialReciboService {
       metodoPagoId: number;
       total: number;
       montoRecibido: number;
+      origenFondosDevolucionId?: number;
     }
   ): Observable<HistorialReciboDto> {
     const headers = new HttpHeaders({

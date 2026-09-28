@@ -28,6 +28,8 @@ reporte-frontend (fetch)
 Usuario hace clic en botón Monitor (FAB o en mat-dialog-actions)
   │
   ├─ Ver detalle → modal (tabla + editor JSON)
+  │     mientras el modal está visible, BugReporterService.suspendCapture()
+  │     y add()/addManual() no almacenan HAR; al cerrar, resumeCapture()
   ├─ Copiar al portapapeles → BugReporterService.exportJson()
   └─ Limpiar → BugReporterService.clear()
 ```

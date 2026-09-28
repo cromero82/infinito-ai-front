@@ -60,6 +60,11 @@ import {
   RestaurarTicketDialogResult
 } from './restaurar-ticket-dialog.component';
 import {
+  AnularVentaDialogComponent,
+  AnularVentaDialogData,
+  AnularVentaDialogResult
+} from './anular-venta-dialog.component';
+import {
   TicketProductosDialogComponent,
   TicketProductosDialogData
 } from '../ticket-productos-dialog/ticket-productos-dialog.component';
@@ -408,7 +413,7 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
 
     const estado = this.estadosRecibos.find((e) => {
       if (filter === 'pagado') {
-        return e.sigla === 'P';
+        return e.sigla === 'PAG';
       } else if (filter === 'anulados') {
         return e.sigla === 'AN';
       }
@@ -821,12 +826,24 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
     );
   }
 
+  private mensajeBloqueo(err: unknown, fallback: string): string {
+    const error = (err as {
+      error?: { message?: unknown; errores?: { descripcionError?: unknown }[] };
+    })?.error;
+    const message = error?.message;
+    if (typeof message === 'string' && message.trim()) {
+      return message.trim();
+    }
+    const desc = error?.errores?.[0]?.descripcionError;
+    return typeof desc === 'string' && desc.trim() ? desc.trim() : fallback;
+  }
+
   isReciboPagado(): boolean {
     const recibo = this.getSelectedRecibo();
     if (!recibo) {
       return false;
     }
-    const estadoPagado = this.estadosRecibos.find((e) => e.sigla === 'P');
+    const estadoPagado = this.estadosRecibos.find((e) => e.sigla === 'PAG');
     if (!estadoPagado) {
       return false;
     }
@@ -858,15 +875,37 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const dialogRef = this.dialog.open<
+      AnularVentaDialogComponent,
+      AnularVentaDialogData,
+      AnularVentaDialogResult | undefined
+    >(AnularVentaDialogComponent, {
+      width: '420px',
+      data: { total: Number(recibo.total) }
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result?.origenFondosId) {
+        return;
+      }
+      this.ejecutarAnulacion(recibo, estadoAnulado.id, result.origenFondosId);
+    });
+  }
+
+  private ejecutarAnulacion(
+    recibo: HistorialReciboDto,
+    estadoAnuladoId: number,
+    origenFondosId: number
+  ): void {
     this.anulandoRecibo = true;
 
-    // Send all required fields with updated estadoId (sesionId goes as query parameter)
     const updatePayload = {
       clienteId: recibo.clienteId,
-      estadoId: estadoAnulado.id,
+      estadoId: estadoAnuladoId,
       metodoPagoId: recibo.metodoPagoId,
       total: recibo.total,
-      montoRecibido: recibo.total // Al anular, montoRecibido es igual al total
+      montoRecibido: recibo.total,
+      origenFondosDevolucionId: origenFondosId
     };
 
     this.historialReciboService
@@ -918,6 +957,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error anulando recibo', err);
+          this.snackBar.open(
+            this.mensajeBloqueo(err, 'No se pudo anular la venta'),
+            'Cerrar',
+            { duration: 7000 }
+          );
           this.anulandoRecibo = false;
         }
       });
@@ -973,9 +1017,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             console.error('Error restaurando ticket', err);
-            this.snackBar.open('No se pudo restaurar el ticket', 'Cerrar', {
-              duration: 5000
-            });
+            this.snackBar.open(
+              this.mensajeBloqueo(err, 'No se pudo restaurar el ticket'),
+              'Cerrar',
+              { duration: 7000 }
+            );
             this.restaurandoTicket = false;
           }
         });
@@ -1057,6 +1103,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error volviendo a editar recibo', err);
+          this.snackBar.open(
+            this.mensajeBloqueo(err, 'No se pudo volver a editar la venta'),
+            'Cerrar',
+            { duration: 7000 }
+          );
           this.volviendoAEditar = false;
         }
       });

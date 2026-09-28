@@ -16,6 +16,7 @@ import {
 } from '../service/metodo-pago.service';
 import { ReciboDto } from '../service/recibo.service';
 import { ReciboDetalleDto } from '../service/recibo-detalle.service';
+import { idAcceso } from '../service/acceso-teclado';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
@@ -37,6 +38,7 @@ export class MetodosPagoComponent implements OnInit, OnDestroy {
   @Output() intentoMientrasDeshabilitado = new EventEmitter<void>();
 
   metodosPago: MetodoPagoDto[] = [];
+  readonly idAcceso = idAcceso;
   private destroy$ = new Subject<void>();
 
   constructor(private metodoPagoService: MetodoPagoService) {}

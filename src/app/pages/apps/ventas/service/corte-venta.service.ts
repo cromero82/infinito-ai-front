@@ -155,6 +155,8 @@ export interface ConsultarRangoParams {
   fechaFin: string; // Formato ISO: YYYY-MM-DDTHH:mm:ss
   ultimoCorte: boolean;
   actual: boolean;
+  /** Corte que se divide: no entra al piso de solape. */
+  excluirCorteId?: number;
 }
 
 /**
@@ -532,6 +534,9 @@ export class CorteVentaService {
       .set('fechaFin', params.fechaFin)
       .set('ultimoCorte', String(params.ultimoCorte))
       .set('actual', String(params.actual));
+    if (params.excluirCorteId != null) {
+      httpParams = httpParams.set('excluirCorteId', String(params.excluirCorteId));
+    }
 
     return this.http.get<ConsultarRangoCorteDto>(`${this.apiUrl}/consultar-rango`, {
       headers,

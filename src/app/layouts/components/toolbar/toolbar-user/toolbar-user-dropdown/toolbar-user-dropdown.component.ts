@@ -29,6 +29,7 @@ import { TipoEgresoGestionDialogComponent } from '../../../../../pages/apps/domi
 import { NaturalezaTipoEgresoGestionDialogComponent } from '../../../../../pages/apps/dominios/naturaleza-tipo-egreso/naturaleza-tipo-egreso-gestion-dialog.component';
 import { PersonaGestionDialogComponent } from '../../../../../pages/apps/dominios/persona/persona-gestion-dialog.component';
 import { MetodoPagoGestionDialogComponent } from '../../../../../pages/apps/dominios/metodo-pago/metodo-pago-gestion-dialog.component';
+import { AjustesConfigurablesDialogComponent } from '../ajustes-configurables/ajustes-configurables-dialog.component';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
@@ -99,14 +100,6 @@ export class ToolbarUserDropdownComponent implements OnInit {
   private buildMenuItems(): void {
     this.items = [
       {
-        id: '0',
-        icon: 'mat:store',
-        label: 'Datos del negocio',
-        description: 'Configuración del establecimiento',
-        colorClass: 'text-indigo-600',
-        route: '/apps/tickets/configuracion-establecimiento'
-      },
-      {
         id: '1',
         icon: 'mat:account_circle',
         label: 'Perfil de Usuario',
@@ -119,42 +112,6 @@ export class ToolbarUserDropdownComponent implements OnInit {
     // Agregar item de actividad de usuarios solo si el usuario es administrador
     if (this.authService.isAdmin()) {
       this.items.push({
-        id: '2',
-        icon: 'mat:security',
-        label: 'Actividad de Usuarios',
-        description: 'Monitoreo y gestión de usuarios',
-        colorClass: 'text-blue-600',
-        route: '/apps/gestion-usuarios'
-      });
-
-      this.items.push({
-        id: '3',
-        icon: 'mat:upload_file',
-        label: 'Carga de productos',
-        description: 'Cargar productos desde archivo Excel',
-        colorClass: 'text-green-600',
-        route: '/apps/cargue-productos'
-      });
-
-      this.items.push({
-        id: '5',
-        icon: 'mat:people',
-        label: 'Gestión de clientes',
-        description: 'Administrar clientes del sistema',
-        colorClass: 'text-orange-600',
-        route: '/apps/clientes/list'
-      });
-
-      this.items.push({
-        id: '7',
-        icon: 'mat:bug_report',
-        label: 'Logs y errores',
-        description: 'Consultar logs del servidor y del frontend',
-        colorClass: 'text-amber-700',
-        route: '/apps/logs-errores'
-      });
-
-      this.items.push({
         id: '8',
         icon: 'mat:account_balance_wallet',
         label: 'Notificaciones QR / email',
@@ -164,27 +121,76 @@ export class ToolbarUserDropdownComponent implements OnInit {
       });
 
       this.items.push({
-        id: '6',
-        icon: 'mat:backup',
-        label: 'Copias de seguridad',
-        description: 'Gestionar respaldos de la base de datos',
-        colorClass: 'text-purple-600',
+        id: '12',
+        icon: 'mat:settings',
+        label: 'Configuración y mantenimiento',
+        description: 'Negocio, usuarios, parámetros, logs y respaldos',
+        colorClass: 'text-indigo-600',
         submenu: [
           {
-            id: '6-1',
-            icon: 'mat:download',
-            label: 'Generar y descargar backup',
-            description: 'Crear y descargar respaldo',
-            colorClass: 'text-purple-600',
-            action: () => this.generarBackup()
+            id: '0',
+            icon: 'mat:store',
+            label: 'Datos del negocio',
+            description: 'Configuración del establecimiento',
+            colorClass: 'text-indigo-600',
+            route: '/apps/tickets/configuracion-establecimiento'
           },
           {
-            id: '6-2',
-            icon: 'mat:email',
-            label: 'Enviar al correo',
-            description: 'Enviar copia de seguridad por correo',
+            id: '2',
+            icon: 'mat:security',
+            label: 'Actividad de Usuarios',
+            description: 'Monitoreo y gestión de usuarios',
+            colorClass: 'text-blue-600',
+            route: '/apps/gestion-usuarios'
+          },
+          {
+            id: '11',
+            icon: 'mat:settings',
+            label: 'Ajustes configurables del sistema',
+            description: 'Consultar y editar parámetros de la aplicación',
+            colorClass: 'text-indigo-600',
+            action: () => this.openAjustesConfigurables()
+          },
+          {
+            id: '7',
+            icon: 'mat:bug_report',
+            label: 'Logs y errores',
+            description: 'Consultar logs del servidor y del frontend',
+            colorClass: 'text-amber-700',
+            route: '/apps/logs-errores'
+          },
+          {
+            id: '6',
+            icon: 'mat:backup',
+            label: 'Copias de seguridad',
+            description: 'Gestionar respaldos de la base de datos',
             colorClass: 'text-purple-600',
-            action: () => this.exportarACorreo()
+            submenu: [
+              {
+                id: '6-1',
+                icon: 'mat:download',
+                label: 'Generar y descargar backup',
+                description: 'Crear y descargar respaldo',
+                colorClass: 'text-purple-600',
+                action: () => this.generarBackup()
+              },
+              {
+                id: '6-2',
+                icon: 'mat:email',
+                label: 'Enviar al correo',
+                description: 'Enviar copia de seguridad por correo',
+                colorClass: 'text-purple-600',
+                action: () => this.exportarACorreo()
+              }
+            ]
+          },
+          {
+            id: '3',
+            icon: 'mat:upload_file',
+            label: 'Carga de productos',
+            description: 'Cargar productos desde archivo Excel',
+            colorClass: 'text-green-600',
+            route: '/apps/cargue-productos'
           }
         ]
       });
@@ -227,6 +233,14 @@ export class ToolbarUserDropdownComponent implements OnInit {
             description: 'Medios, iconos y notificaciones',
             colorClass: 'text-slate-700',
             action: () => this.openMetodoPagoGestion()
+          },
+          {
+            id: '5',
+            icon: 'mat:people',
+            label: 'Gestión de clientes del establecimiento',
+            description: 'Administrar clientes del establecimiento',
+            colorClass: 'text-orange-600',
+            route: '/apps/clientes/list'
           }
         ]
       });
@@ -242,6 +256,16 @@ export class ToolbarUserDropdownComponent implements OnInit {
         });
       }
     }
+  }
+
+  openAjustesConfigurables(): void {
+    this.close();
+    this.dialog.open(AjustesConfigurablesDialogComponent, {
+      width: '720px',
+      maxWidth: '96vw',
+      maxHeight: '90vh',
+      autoFocus: false
+    });
   }
 
   openTipoEgresoGestion(): void {

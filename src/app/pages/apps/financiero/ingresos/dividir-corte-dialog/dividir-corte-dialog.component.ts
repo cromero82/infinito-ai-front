@@ -126,7 +126,8 @@ export class DividirCorteDialogComponent implements OnInit, OnDestroy {
         fechaIni: this.corte.fechaIni,
         fechaFin: this.corte.fechaFin,
         ultimoCorte: false,
-        actual: false
+        actual: false,
+        excluirCorteId: this.corte.id
       })
     })
       .pipe(takeUntil(this.destroy$), finalize(() => (this.cargandoInicial = false)))
@@ -282,7 +283,13 @@ export class DividirCorteDialogComponent implements OnInit, OnDestroy {
     }
     this.previews[index].cargando = true;
     this.corteVentaService
-      .consultarRango({ fechaIni, fechaFin, ultimoCorte: false, actual: false })
+      .consultarRango({
+        fechaIni,
+        fechaFin,
+        ultimoCorte: false,
+        actual: false,
+        excluirCorteId: this.corte.id
+      })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (respuesta) => {

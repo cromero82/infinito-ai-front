@@ -1,6 +1,7 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription, interval, of } from 'rxjs';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
+import { ConfigurationService } from '../../../../auth/service/configuration.service';
 import {
   AlertaEgresoSinVincularDto,
   GestionNotificacionesMediosService
@@ -15,7 +16,10 @@ export class AlertaEgresoSinVincularService implements OnDestroy {
   private pollSub?: Subscription;
   private pollers = 0;
 
-  constructor(private api: GestionNotificacionesMediosService) {}
+  constructor(
+    private api: GestionNotificacionesMediosService,
+    private configuration: ConfigurationService
+  ) {}
 
   get items(): AlertaEgresoSinVincularDto[] {
     return this.itemsSubject.value;
@@ -30,17 +34,30 @@ export class AlertaEgresoSinVincularService implements OnDestroy {
     if (this.pollSub) {
       return;
     }
+    if (!this.configuration.isNotificacionesActivas()) {
+      this.itemsSubject.next([]);
+      return;
+    }
     this.pollSub = interval(POLL_MS)
       .pipe(
         startWith(0),
-        switchMap(() =>
-          this.api.alertasEgresoSinVincular().pipe(
+        switchMap(() => {
+          if (!this.configuration.isNotificacionesActivas()) {
+            return of(null);
+          }
+          return this.api.alertasEgresoSinVincular().pipe(
             catchError(() => of({ count: 0, items: [] as AlertaEgresoSinVincularDto[] }))
-          )
-        )
+          );
+        })
       )
       .subscribe((res) => {
-        this.itemsSubject.next(res?.items ?? []);
+        if (res == null || !this.configuration.isNotificacionesActivas()) {
+          this.itemsSubject.next([]);
+          this.pollSub?.unsubscribe();
+          this.pollSub = undefined;
+          return;
+        }
+        this.itemsSubject.next(res.items ?? []);
       });
   }
 
