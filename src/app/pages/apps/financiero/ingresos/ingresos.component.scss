@@ -459,6 +459,84 @@ table td {
   line-height: 1.2;
 }
 
+.kpi-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+}
+
+.kpi-delta--danger {
+  color: #c62828;
+}
+
+.kpi-delta--success {
+  color: #2e7d32;
+}
+
+.kpi-delta--igual {
+  color: #757575;
+}
+
+.kpi-delta-fecha {
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.kpi-cartera-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-cartera-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.kpi-cartera-chart {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.cartera-pie {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: #fff;
+  }
+}
+
+.cartera-pie-legend {
+  font-size: 0.58rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
 // —— Dark mode: fondos / textos / bordes (sin forzar blanco) ——
 :host-context(.dark) {
   .card {

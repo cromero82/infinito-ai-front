@@ -16,16 +16,30 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectModule, MatSelectChange } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DragDropModule } from '@angular/cdk/drag-drop';
-import { Subject, merge } from 'rxjs';
-import { takeUntil, finalize, debounceTime, filter } from 'rxjs/operators';
+import { Subject, merge, forkJoin, of } from 'rxjs';
+import {
+  takeUntil,
+  finalize,
+  debounceTime,
+  filter,
+  catchError,
+  map,
+  switchMap
+} from 'rxjs/operators';
 import { MetodoPagoService, MetodoPagoDto } from '../../../ventas/service/metodo-pago.service';
-import { CorteVentaService, ConsultarRangoCorteDto } from '../../../ventas/service/corte-venta.service';
+import { CorteVentaService, ConsultarRangoCorteDto, CorteKpiReferenciaDto, CorteVentaSearchItemDto } from '../../../ventas/service/corte-venta.service';
+import {
+  AbonoCxcDto,
+  CuentaPorCobrarService
+} from '../../../ventas/service/cuenta-por-cobrar.service';
+import { ReciboDetalleService } from '../../../ventas/service/recibo-detalle.service';
 import {
   MotivoMovimientoDto,
   MotivoMovimientoService
 } from '../../origenes-fondos/service/motivo-movimiento.service';
 import { OrigenFondosService } from '../../origenes-fondos/service/origen-fondos.service';
 import {
+  LABEL_CARTERA,
   LABEL_EFECTIVO_DISPONIBLE,
   LABEL_MEDIOS_ELECTRONICOS,
   LABEL_TOTAL_DISPONIBLE,
@@ -43,10 +57,28 @@ import {
   ConteoBilletes
 } from './asistente-cierre-caja-dialog.component';
 import {
+  VentasPorMetodoDialogComponent,
+  VentasPorMetodoDialogData
+} from './ventas-por-metodo-dialog.component';
+import {
   claseDesfaseCierre,
   textoDesfaseCierre,
   tieneDesfaseCierre
 } from './cierre-desfase.util';
+import {
+  carteraCobradaPct as calcCarteraCobradaPct,
+  carteraDeltaPct as calcCarteraDeltaPct,
+  carteraPieStyle as calcCarteraPieStyle,
+  claseDelta,
+  direccionDeDelta,
+  iconoDelta,
+  carteraSaldoAlInicioDelDia,
+  inicioDiaCartera,
+  mergeKpiReferencia,
+  pickUltimoCorteVigente,
+  resumenCarteraDeCuentas,
+  signoDelta
+} from '../kpis-turno.util';
 
 export interface CierreVentasData {}
 
@@ -187,6 +219,8 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
     private motivoMovimientoService: MotivoMovimientoService,
     private origenFondosService: OrigenFondosService,
     private totalDisponibleService: TotalDisponibleService,
+    private cuentaPorCobrarService: CuentaPorCobrarService,
+    private reciboDetalleService: ReciboDetalleService,
     private dialog: MatDialog,
     private authService: AuthService,
     private snackBar: MatSnackBar,
@@ -505,6 +539,7 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
     );
     this.datosConsultados = true;
     this.actualizarTotales();
+    this.cargarKpisEstadisticos();
   }
 
   /** Normaliza number | string | BigDecimal-like a pesos enteros. */
@@ -552,6 +587,16 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
     } catch (e) {
       console.error('Error parseando fecha ISO:', fechaISO, e);
     }
+  }
+
+  private rangoIsoDiasAtras(dias: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() - dias);
+    return this.construirFechaHoraISO(d, '00:00');
+  }
+
+  private rangoIsoHoyFin(): string {
+    return this.construirFechaHoraISO(new Date(), '23:59');
   }
 
   private construirFechaHoraISO(fecha: Date | null, hora: string | null): string {
@@ -659,6 +704,12 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
       return {
         ok: false,
         mensaje: 'No hay medios de pago para registrar en este rango.'
+      };
+    }
+    if (this.kpiVentasTurno === 0) {
+      return {
+        ok: false,
+        mensaje: 'No se puede registrar el cierre: Ventas turno es 0.'
       };
     }
     if (this.observacionCtrl.invalid) {
@@ -820,6 +871,29 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
     );
   }
 
+  abrirVentasPorMetodo(): void {
+    const filas = this.corteVentasRows.map((row) => ({
+      metodoPagoId: row.metodoPago.id,
+      metodoPagoNombre:
+        row.metodoPago.descripcion ||
+        row.metodoPago.sigla ||
+        `Método ${row.metodoPago.id}`,
+      totalVendido:
+        Math.round(row.totalVentasSistema || 0) +
+        Math.round(row.totalCobranzasSistema || 0),
+      color: row.metodoPago.color
+    }));
+    const data: VentasPorMetodoDialogData = {
+      total: this.kpiVentasTurno,
+      filas
+    };
+    this.dialog.open(VentasPorMetodoDialogComponent, {
+      width: '560px',
+      maxWidth: '95vw',
+      data
+    });
+  }
+
   /**
    * Dinero que de verdad hay: el Real de la fila. Equivale a Esperado menos el faltante
    * (o más el sobrante), porque `desfase = Real − Esperado`.
@@ -852,10 +926,172 @@ export class CierreVentasComponent implements OnInit, OnDestroy {
   readonly labelVentasTurno = LABEL_VENTAS_TURNO;
   readonly labelEfectivoDisponible = LABEL_EFECTIVO_DISPONIBLE;
   readonly labelMediosElectronicos = LABEL_MEDIOS_ELECTRONICOS;
+  readonly labelCartera = LABEL_CARTERA;
   readonly labelTotalDisponible = LABEL_TOTAL_DISPONIBLE;
+  kpiCarteraSaldo = 0;
+  kpiCarteraCobradaMonto = 0;
+  kpiCarteraAnteriorMonto = 0;
+  carteraDeltaListo = false;
+  private kpiRef: CorteKpiReferenciaDto | null = null;
 
   get kpiTotalDisponible(): number {
     return this.kpiEfectivoDisponible + this.kpiMediosElectronicos;
+  }
+
+  get kpiCartera(): number {
+    return Math.round(this.kpiCarteraSaldo || 0);
+  }
+
+  get kpiCarteraCobrada(): number {
+    return Math.round(this.kpiCarteraCobradaMonto || 0);
+  }
+
+  get carteraCobradaPct(): number {
+    return calcCarteraCobradaPct(this.kpiCarteraCobrada, this.kpiCartera);
+  }
+
+  get carteraPendientePct(): number {
+    const total = this.kpiCarteraCobrada + this.kpiCartera;
+    if (total <= 0) {
+      return 0;
+    }
+    return 100 - this.carteraCobradaPct;
+  }
+
+  get carteraPieStyle(): string {
+    return calcCarteraPieStyle(
+      this.carteraCobradaPct,
+      this.kpiCarteraCobrada + this.kpiCartera > 0
+    );
+  }
+
+  get carteraDireccion(): string {
+    return calcCarteraDeltaPct(this.kpiCartera, this.kpiCarteraAnteriorMonto)
+      .direccion;
+  }
+
+  get carteraDeltaPctValor(): number {
+    return calcCarteraDeltaPct(this.kpiCartera, this.kpiCarteraAnteriorMonto).pct;
+  }
+
+  get hayCarteraDelta(): boolean {
+    return this.carteraDeltaListo;
+  }
+
+  get ventasDelta(): number {
+    const ref = Number(this.kpiRef?.kpiVentasTurnoReferencia);
+    if (!Number.isFinite(ref)) {
+      return this.kpiVentasTurno;
+    }
+    return this.kpiVentasTurno - Math.round(ref);
+  }
+
+  get ventasDireccion(): string {
+    return direccionDeDelta(this.ventasDelta);
+  }
+
+  get hayVentasDelta(): boolean {
+    return this.kpiRef?.kpiVentasTurnoReferenciaFecha != null;
+  }
+
+  get ventasReferenciaFecha(): string | null {
+    return this.kpiRef?.kpiVentasTurnoReferenciaFecha ?? null;
+  }
+
+  claseDelta = claseDelta;
+  iconoDelta = iconoDelta;
+  signoDelta = signoDelta;
+
+  abs(n: number): number {
+    return Math.abs(n);
+  }
+
+  private cargarKpisEstadisticos(): void {
+    forkJoin({
+      saldo: this.cuentaPorCobrarService.saldoVigente().pipe(
+        catchError(() => of({ saldo: 0, cobrada: 0 }))
+      ),
+      vigentes: this.cuentaPorCobrarService.listarVigentes().pipe(
+        catchError(() => of([]))
+      ),
+      ref: this.corteVentaService.kpiReferencia().pipe(
+        catchError(() => of(null as CorteKpiReferenciaDto | null))
+      ),
+      cortes: this.corteVentaService.search(
+        this.rangoIsoDiasAtras(14),
+        this.rangoIsoHoyFin()
+      ).pipe(catchError(() => of([] as CorteVentaSearchItemDto[])))
+    })
+      .pipe(
+        switchMap(({ saldo, vigentes, ref, cortes }) => {
+          const cuentas = vigentes ?? [];
+          const movs$ = cuentas.length
+            ? forkJoin(
+                cuentas.map((c) =>
+                  forkJoin({
+                    id: of(c.id),
+                    reciboId: of(c.reciboId ?? null),
+                    abonos: this.cuentaPorCobrarService.listarAbonos(c.id).pipe(
+                      catchError(() => of([] as AbonoCxcDto[]))
+                    ),
+                    lineas: c.reciboId
+                      ? this.reciboDetalleService
+                          .getDetallesByRecibo(c.reciboId)
+                          .pipe(catchError(() => of([])))
+                      : of([])
+                  })
+                )
+              )
+            : of(
+                [] as {
+                  id: number;
+                  reciboId: number | null;
+                  abonos: AbonoCxcDto[];
+                  lineas: { subtotal?: number | null; fechaCreacion?: string | null }[];
+                }[]
+              );
+          return movs$.pipe(
+            map((rows) => {
+              const abonosPorId: Record<number, AbonoCxcDto[]> = {};
+              const lineasPorRecibo: Record<
+                number,
+                { subtotal?: number | null; fechaCreacion?: string | null }[]
+              > = {};
+              for (const r of rows) {
+                abonosPorId[r.id] = r.abonos;
+                if (r.reciboId != null) {
+                  lineasPorRecibo[r.reciboId] = r.lineas;
+                }
+              }
+              const inicio = inicioDiaCartera(cuentas, abonosPorId, lineasPorRecibo);
+              return {
+                saldo,
+                vigentes: cuentas,
+                ref,
+                cortes,
+                anterior: carteraSaldoAlInicioDelDia(
+                  cuentas,
+                  abonosPorId,
+                  inicio,
+                  lineasPorRecibo
+                )
+              };
+            })
+          );
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(({ saldo, vigentes, ref, cortes, anterior }) => {
+        const deLista = resumenCarteraDeCuentas(vigentes);
+        this.kpiCarteraSaldo =
+          deLista.pendiente || Math.round(Number(saldo?.saldo) || 0);
+        this.kpiCarteraCobradaMonto =
+          deLista.cobrada || Math.round(Number(saldo?.cobrada) || 0);
+        this.kpiCarteraAnteriorMonto = anterior;
+        this.carteraDeltaListo = true;
+        this.kpiRef = mergeKpiReferencia(ref, pickUltimoCorteVigente(cortes));
+        this.cdr.markForCheck();
+      });
   }
 
   /**

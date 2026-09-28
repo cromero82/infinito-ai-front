@@ -113,21 +113,66 @@
   </div>
 
   <div class="cierre-kpis">
-    <div class="kpi-card">
+    <div class="kpi-card kpi-card--ventas">
       <span class="kpi-label">{{ labelVentasTurno }}</span>
-      <span class="kpi-valor">{{ formatCurrency(kpiVentasTurno) }}</span>
+      <span class="kpi-valor"><strong>{{ formatCurrency(kpiVentasTurno) }}</strong></span>
+      @if (hayVentasDelta && ventasReferenciaFecha) {
+        <span class="kpi-delta {{ claseDelta(ventasDireccion) }}">
+          <mat-icon [svgIcon]="iconoDelta(ventasDireccion)"></mat-icon>
+          <span class="kpi-delta-fecha">{{ ventasReferenciaFecha | date: 'dd/MM' }}</span>
+          <span class="kpi-delta-valor">
+            {{ signoDelta(ventasDelta) }}{{ formatCurrency(abs(ventasDelta)) }}
+          </span>
+        </span>
+      }
+      <button
+        mat-stroked-button
+        type="button"
+        class="kpi-ventas-btn"
+        [disabled]="!datosConsultados"
+        (click)="abrirVentasPorMetodo()">
+        Ver detalles
+      </button>
     </div>
-    <div class="kpi-card">
-      <span class="kpi-label">{{ labelEfectivoDisponible }}</span>
-      <span class="kpi-valor">{{ formatCurrency(kpiEfectivoDisponible) }}</span>
-    </div>
-    <div class="kpi-card">
-      <span class="kpi-label">{{ labelMediosElectronicos }}</span>
-      <span class="kpi-valor">{{ formatCurrency(kpiMediosElectronicos) }}</span>
-    </div>
-    <div class="kpi-card kpi-card--total">
-      <span class="kpi-label">{{ labelTotalDisponible }}</span>
-      <span class="kpi-valor">{{ formatCurrency(kpiTotalDisponible) }}</span>
+    <div class="cierre-kpis-resto">
+      <div class="kpi-card">
+        <span class="kpi-label">{{ labelEfectivoDisponible }}</span>
+        <span class="kpi-valor">{{ formatCurrency(kpiEfectivoDisponible) }}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">{{ labelMediosElectronicos }}</span>
+        <span class="kpi-valor">{{ formatCurrency(kpiMediosElectronicos) }}</span>
+      </div>
+      <div class="kpi-card kpi-card--cartera">
+        <div class="kpi-cartera-text">
+          <span class="kpi-label">{{ labelCartera }}</span>
+          <span class="kpi-valor">{{ formatCurrency(kpiCartera) }}</span>
+          @if (hayCarteraDelta) {
+            <span class="kpi-delta {{ claseDelta(carteraDireccion, true) }}">
+              <mat-icon [svgIcon]="iconoDelta(carteraDireccion)"></mat-icon>
+              <span class="kpi-delta-valor">
+                {{ signoDelta(carteraDireccion === 'BAJA' ? -carteraDeltaPctValor : carteraDeltaPctValor)
+                }}{{ carteraDeltaPctValor | number: '1.1-1' }} %
+              </span>
+            </span>
+          }
+        </div>
+        <div class="kpi-cartera-chart">
+          <div
+            class="cartera-pie"
+            [style.background]="carteraPieStyle"
+            [attr.aria-label]="
+              'Cobrada ' + carteraCobradaPct + ' %, pendiente ' + carteraPendientePct + ' %'
+            "></div>
+          <span class="cartera-pie-legend">
+            {{ carteraCobradaPct }} / {{ carteraPendientePct }} %
+          </span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-card--total">
+        <span class="kpi-label">{{ labelTotalDisponible }}</span>
+        <span class="kpi-valor">{{ formatCurrency(kpiTotalDisponible) }}</span>
+      </div>
     </div>
   </div>
 

@@ -32,6 +32,7 @@ export interface TotalDisponibleDetalle {
 export const LABEL_VENTAS_TURNO = 'Ventas turno';
 export const LABEL_EFECTIVO_DISPONIBLE = 'Efectivo disponible';
 export const LABEL_MEDIOS_ELECTRONICOS = 'Dinero medios electrónicos';
+export const LABEL_CARTERA = 'Cartera';
 export const LABEL_TOTAL_DISPONIBLE = 'Total dinero disponible';
 
 const NATURALEZA_FISICA = 'FISICA';

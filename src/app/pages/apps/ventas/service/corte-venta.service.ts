@@ -136,6 +136,18 @@ export interface CorteVentaSearchItemDto {
   totalSistema: number;
   /** Σ tickets cobrados. Fuente de verdad para dashboard Ingresos. */
   totalVentasSistema?: number;
+  /** Snapshot de indicadores al registrar (migración 74). Nulos en cortes viejos. */
+  kpiVentasTurno?: number | null;
+  kpiEfectivoDisponible?: number | null;
+  kpiMediosElectronicos?: number | null;
+  kpiTotalDisponible?: number | null;
+  kpiCartera?: number | null;
+  kpiCarteraCobrada?: number | null;
+  kpiVentasTurnoDelta?: number | null;
+  kpiVentasTurnoReferenciaFecha?: string | null;
+  kpiVentasTurnoDireccion?: 'SUBE' | 'BAJA' | 'IGUAL' | null;
+  kpiCarteraDeltaPct?: number | null;
+  kpiCarteraDireccion?: 'SUBE' | 'BAJA' | 'IGUAL' | null;
   ventasTipo: VentaTipoSearchDto[];
   detalles?: CorteVentaDetalleDto[];
   estado: EstadoCorteVenta;
@@ -145,6 +157,13 @@ export interface CorteVentaSearchItemDto {
   ultimoVigente?: boolean;
   ultimoCorte: boolean;
   actual: boolean;
+}
+
+export interface CorteKpiReferenciaDto {
+  kpiCarteraAnterior?: number | null;
+  kpiCarteraAnteriorFecha?: string | null;
+  kpiVentasTurnoReferencia?: number | null;
+  kpiVentasTurnoReferenciaFecha?: string | null;
 }
 
 /**
@@ -629,6 +648,10 @@ export class CorteVentaService {
     return this.http.get<CorteVentaSearchItemDto[]>(`${this.apiUrl}/by-ids`, {
       params
     });
+  }
+
+  kpiReferencia(): Observable<CorteKpiReferenciaDto> {
+    return this.http.get<CorteKpiReferenciaDto>(`${this.apiUrl}/kpi-referencia`);
   }
 
   finalizarRevision(

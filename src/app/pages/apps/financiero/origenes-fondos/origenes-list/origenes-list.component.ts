@@ -1488,7 +1488,7 @@ export class OrigenesListComponent implements OnInit, OnDestroy {
       'CIERRE_REVERSO'
     ].includes(tipo);
     this.dialog.open(MovimientoReferenciaDialogComponent, {
-      width: esCorte ? '920px' : '520px',
+      width: esCorte ? '1100px' : '520px',
       maxWidth: '96vw',
       data: {
         origenTipo: m.origenTipo,

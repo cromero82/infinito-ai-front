@@ -109,15 +109,64 @@
               </h3>
             </div>
 
-            <div class="pb-2 pt-2 px-4 flex flex-col">
+            <div class="pb-2 pt-2 px-4 flex flex-col border-b">
               <h2 class="resumen-total font-bold m-0 text-green-600">
                 {{ formatCurrency(ventasDiaActual) }}
               </h2>
+              @if (hayVentasDelta && ventasReferenciaFecha) {
+                <span class="kpi-delta {{ claseDelta(ventasDireccion) }}">
+                  <mat-icon [svgIcon]="iconoDelta(ventasDireccion)"></mat-icon>
+                  <span class="kpi-delta-fecha">{{
+                    ventasReferenciaFecha | date: 'dd/MM'
+                  }}</span>
+                  <span>
+                    {{ signoDelta(ventasDelta)
+                    }}{{ formatCurrency(abs(ventasDelta)) }}
+                  </span>
+                </span>
+              }
               <h3
                 class="title font-medium mt-1 mb-0 text-sm"
                 matTooltip="Tickets cobrados del periodo. No incluye base, Contado ni cobranzas.">
                 Ventas
               </h3>
+            </div>
+
+            <div class="pb-2 pt-2 px-4 flex flex-col kpi-cartera-panel">
+              <div class="kpi-cartera-row">
+                <div class="kpi-cartera-text">
+                  <h2 class="resumen-total font-bold m-0">
+                    {{ formatCurrency(kpiCartera) }}
+                  </h2>
+                  @if (hayCarteraDelta) {
+                    <span class="kpi-delta {{ claseDelta(carteraDireccion, true) }}">
+                      <mat-icon [svgIcon]="iconoDelta(carteraDireccion)"></mat-icon>
+                      <span>
+                        {{
+                          signoDelta(
+                            carteraDireccion === 'BAJA'
+                              ? -carteraDeltaPctValor
+                              : carteraDeltaPctValor
+                          )
+                        }}{{ carteraDeltaPctValor | number: '1.1-1' }} %
+                      </span>
+                    </span>
+                  }
+                  <h3
+                    class="title font-medium mt-1 mb-0 text-sm"
+                    matTooltip="Saldo CxC vigente. Torta: cobrado en el periodo vs pendiente. Delta vs último corte.">
+                    {{ labelCartera }}
+                  </h3>
+                </div>
+                <div class="kpi-cartera-chart">
+                  <div
+                    class="cartera-pie"
+                    [style.background]="carteraPieStyle"></div>
+                  <span class="cartera-pie-legend">
+                    {{ carteraCobradaPct }} / {{ carteraPendientePct }} %
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

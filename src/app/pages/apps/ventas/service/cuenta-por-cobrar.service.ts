@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 
+export interface SaldoCxcVigente {
+  saldo: number;
+  cobrada?: number;
+}
+
 export interface AbrirCuentaPorCobrarRequest {
   ticketId: number;
   reciboId: number;
@@ -137,6 +142,13 @@ export class CuentaPorCobrarService {
     return this.http.get<CuentaPorCobrarDto[]>(`${this.apiUrl}/vigentes`, {
       headers: this.acceptHeaders()
     });
+  }
+
+  saldoVigente(): Observable<SaldoCxcVigente> {
+    return this.http.get<SaldoCxcVigente>(
+      `${this.apiUrl}/saldo-vigente`,
+      { headers: this.acceptHeaders() }
+    );
   }
 
   listarArchivados(): Observable<CuentaPorCobrarDto[]> {
