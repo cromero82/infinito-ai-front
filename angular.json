@@ -138,8 +138,10 @@
         "test": {
           "builder": "@angular-devkit/build-angular:karma",
           "options": {
-            "main": "src/test.ts",
-            "polyfills": "src/polyfills.ts",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ],
             "tsConfig": "tsconfig.spec.json",
             "karmaConfig": "karma.conf.js",
             "assets": [
@@ -149,7 +151,23 @@
             "styles": [
               "src/styles.scss"
             ],
-            "scripts": []
+            "scripts": [],
+            "include": [
+              "src/**/*.spec.ts"
+            ]
+          },
+          "configurations": {
+            "ci": {
+              "browsers": "ChromeHeadlessNoSandbox",
+              "watch": false,
+              "progress": false
+            },
+            "coverage": {
+              "browsers": "ChromeHeadlessNoSandbox",
+              "watch": false,
+              "progress": false,
+              "codeCoverage": true
+            }
           }
         }
       }
