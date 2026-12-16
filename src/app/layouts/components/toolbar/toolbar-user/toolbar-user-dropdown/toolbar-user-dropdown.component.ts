@@ -30,6 +30,7 @@ import { NaturalezaTipoEgresoGestionDialogComponent } from '../../../../../pages
 import { PersonaGestionDialogComponent } from '../../../../../pages/apps/dominios/persona/persona-gestion-dialog.component';
 import { MetodoPagoGestionDialogComponent } from '../../../../../pages/apps/dominios/metodo-pago/metodo-pago-gestion-dialog.component';
 import { AjustesConfigurablesDialogComponent } from '../ajustes-configurables/ajustes-configurables-dialog.component';
+import { EstaVersionDialogComponent } from '../esta-version/esta-version-dialog.component';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
@@ -191,6 +192,14 @@ export class ToolbarUserDropdownComponent implements OnInit {
             description: 'Cargar productos desde archivo Excel',
             colorClass: 'text-green-600',
             route: '/apps/cargue-productos'
+          },
+          {
+            id: '13',
+            icon: 'mat:info',
+            label: 'Esta versión',
+            description: 'Versión del frontend en ejecución',
+            colorClass: 'text-slate-600',
+            action: () => this.openEstaVersion()
           }
         ]
       });
@@ -264,6 +273,15 @@ export class ToolbarUserDropdownComponent implements OnInit {
       width: '720px',
       maxWidth: '96vw',
       maxHeight: '90vh',
+      autoFocus: false
+    });
+  }
+
+  openEstaVersion(): void {
+    this.close();
+    this.dialog.open(EstaVersionDialogComponent, {
+      width: '360px',
+      maxWidth: '96vw',
       autoFocus: false
     });
   }
