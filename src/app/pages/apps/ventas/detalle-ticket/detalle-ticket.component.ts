@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -99,7 +100,10 @@ import {
   ImprimirReciboTrasPagoOpciones
 } from '../pago-efectivo-cambio/pago-efectivo-cambio.component';
 import { IMPRIMIR_RECIBO_KEY } from '../imprimir-recibo-preference.constants';
-import { EdicionTicketComponent } from '../edicion-ticket/edicion-ticket.component';
+import {
+  DevolucionEdicionEvent,
+  EdicionTicketComponent
+} from '../edicion-ticket/edicion-ticket.component';
 import { MetodosPagoComponent } from '../metodos-pago/metodos-pago.component';
 import { FrontendActivityBufferService } from '../../../../core/monitoring/frontend-activity-buffer.service';
 import { sanitizeActividadTexto } from '../../../../core/monitoring/frontend-ui-activity.util';
@@ -250,6 +254,7 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
   private readonly actividadUi = inject(FrontendActivityBufferService);
   /** Presente cuando DetalleTicket vive bajo TicketsComponent (providers). */
   private readonly posFocus = inject(TicketsPosFocusService, { optional: true });
+  private readonly router = inject(Router);
 
   constructor(
     private reciboService: ReciboService,
@@ -3354,51 +3359,74 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   onFinalizarEdicion(): void {
-    console.log('onFinalizarEdicion called in recibo component');
-    console.log('recibo:', this.recibo);
-    console.log('metodosPago length:', this.metodosPago.length);
-
-    // Si el recibo ya tiene un método de pago seleccionado, usar ese
-    if (this.recibo && this.recibo.metodoPagoId) {
-      if (this.metodosPago.length > 0) {
-        // Buscar el método de pago en la lista
-        const metodo = this.metodosPago.find(
-          (m) => m.id === this.recibo!.metodoPagoId
-        );
-        console.log('metodo encontrado:', metodo);
-        if (metodo) {
-          // Ejecutar el pago usando el método ya seleccionado,
-          // omitiendo el diálogo de efectivo si aplica
-          this.ejecutarPago(metodo, true);
-        } else {
-          console.error(
-            'No se encontró el método de pago con id:',
-            this.recibo.metodoPagoId
-          );
-        }
-      } else {
-        // Si los métodos de pago aún no se han cargado, esperar un momento
-        console.log('Esperando a que se carguen los métodos de pago...');
-        setTimeout(() => {
-          const metodo = this.metodosPago.find(
-            (m) => m.id === this.recibo!.metodoPagoId
-          );
-          if (metodo) {
-            console.log('metodo encontrado después de esperar:', metodo);
-            this.ejecutarPago(metodo, true);
-          } else {
-            console.error(
-              'No se encontró el método de pago después de esperar'
-            );
-          }
-        }, 500);
-      }
-    } else {
-      console.warn(
-        'El recibo no tiene un método de pago seleccionado. recibo:',
-        this.recibo
-      );
+    const reciboId = this.recibo?.id;
+    if (!reciboId) {
+      return;
     }
+    this.reciboService.descartarEdicion(reciboId).subscribe({
+      next: () => {
+        this.snackBar.open('La venta quedó igual', undefined, { duration: 4000 });
+        this.router.navigate(['/apps/tickets/historial']);
+      },
+      error: (err) => {
+        const message =
+          (err as { error?: { message?: string } })?.error?.message ??
+          'No se pudo descartar la edición';
+        this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+      }
+    });
+  }
+
+  onDevolverEdicion(event: DevolucionEdicionEvent): void {
+    const metodoId = this.recibo?.metodoPagoId ?? 1;
+    const total = event.totalNuevo;
+    if (!this.recibo?.id || total <= 0) {
+      this.snackBar.open(
+        'La venta no puede quedar en cero. Para devolverla toda, anúlala.',
+        'Cerrar',
+        { duration: 6000 }
+      );
+      return;
+    }
+    const metodo = {
+      id: metodoId,
+      descripcion: '',
+      estado: 'activo',
+      file: '',
+      sigla: '',
+      color: ''
+    } satisfies MetodoPagoDto;
+    this.actualizandoMetodoPago = true;
+    this.ejecutarPagoApi$(
+      metodo,
+      total,
+      {
+        montoRecibido: total,
+        pagos: [{ metodoPagoId: metodoId, monto: total }]
+      },
+      event.origenFondosId
+    )
+      .pipe(
+        finalize(() => {
+          this.actualizandoMetodoPago = false;
+        })
+      )
+      .subscribe({
+        next: () => {
+          this.snackBar.open(
+            'Venta ajustada. El corte abierto toma el total nuevo.',
+            undefined,
+            { duration: 4000 }
+          );
+          this.router.navigate(['/apps/tickets/historial']);
+        },
+        error: (err) => {
+          const message =
+            (err as { error?: { message?: string } })?.error?.message ??
+            'No se pudo registrar la devolución';
+          this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+        }
+      });
   }
 
   private ejecutarPago(
@@ -3681,8 +3709,27 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
         width: '640px',
         data: {
           total: valorParaDialogo,
-          ejecutarPago: (confirmacion: PagoEfectivoConfirmacion) =>
-            this.ejecutarPagoApi$(metodo, totalARegistrar, confirmacion),
+          ejecutarPago: (confirmacion: PagoEfectivoConfirmacion) => {
+            const ajustada = this.completarPagoEdicion(
+              confirmacion,
+              totalARegistrar,
+              valorParaDialogo
+            );
+            const cambio = Math.max(
+              0,
+              this.redondearMoneda(ajustada.montoRecibido - totalARegistrar)
+            );
+            this.ticketImpresionExtras = {
+              metodoPagoLabel: this.labelImpresionDesdePagos(
+                ajustada.pagos,
+                metodo.descripcion ?? 'EFECTIVO'
+              ),
+              montoRecibido: ajustada.montoRecibido,
+              cambio,
+              pagosLineas: this.toPagosImpresion(ajustada.pagos)
+            };
+            return this.ejecutarPagoApi$(metodo, totalARegistrar, ajustada);
+          },
           imprimirRecibo:
             this.recibo && this.detalles?.length
               ? (o) => this.imprimirRecibo(o)
@@ -4245,7 +4292,8 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
   private ejecutarPagoApi$(
     metodo: MetodoPagoDto,
     totalARegistrar: number,
-    confirmacion?: PagoEfectivoConfirmacion | number
+    confirmacion?: PagoEfectivoConfirmacion | number,
+    origenFondosDevolucionId?: number
   ): Observable<number> {
     return this.obtenerTicketAsociado().pipe(
       switchMap((ticketId) => {
@@ -4264,7 +4312,8 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
           total: totalARegistrar.toFixed(2),
           sesionId: sesionId ?? undefined,
           montoRecibido: montoRecibidoFinal,
-          pagos
+          pagos,
+          origenFondosDevolucionId
         };
         return this.reciboService
           .actualizarRecibo(this.recibo!.id, payload)
@@ -4320,6 +4369,46 @@ export class DetalleTicketComponent implements OnChanges, OnInit, OnDestroy {
         )
       )
     );
+  }
+
+  /** El diálogo cobra la diferencia; el ticket nuevo se liquida por el total. */
+  private completarPagoEdicion(
+    confirmacion: PagoEfectivoConfirmacion,
+    totalARegistrar: number,
+    valorParaDialogo: number
+  ): PagoEfectivoConfirmacion {
+    const total = this.redondearMoneda(totalARegistrar);
+    const dialogado = this.redondearMoneda(valorParaDialogo);
+    const yaCubierto = this.redondearMoneda(total - dialogado);
+    if (yaCubierto <= 0) {
+      return confirmacion;
+    }
+    const cambio = Math.max(
+      0,
+      this.redondearMoneda(confirmacion.montoRecibido - dialogado)
+    );
+    const pagos = confirmacion.pagos.map((p) => ({
+      metodoPagoId: p.metodoPagoId,
+      monto: p.monto
+    }));
+    const metodoYaPagado = this.recibo?.metodoPagoId ?? pagos[0]?.metodoPagoId;
+    const idx = pagos.findIndex((p) => p.metodoPagoId === metodoYaPagado);
+    if (idx >= 0) {
+      pagos[idx] = {
+        ...pagos[idx],
+        monto: this.redondearMoneda(pagos[idx].monto + yaCubierto)
+      };
+    } else if (metodoYaPagado != null) {
+      pagos.push({ metodoPagoId: metodoYaPagado, monto: yaCubierto });
+    }
+    return {
+      montoRecibido: this.redondearMoneda(total + cambio),
+      pagos
+    };
+  }
+
+  private redondearMoneda(valor: number): number {
+    return Math.round(valor * 100) / 100;
   }
 
   private resolverConfirmacionPago(

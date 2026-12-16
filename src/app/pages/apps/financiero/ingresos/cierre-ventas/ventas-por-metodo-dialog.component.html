@@ -1,0 +1,62 @@
+<div
+  cdkDrag
+  cdkDragRootElement=".cdk-overlay-pane"
+  class="dialog-root">
+  <div class="dialog-header" mat-dialog-title cdkDragHandle>
+    <div class="dialog-title">
+      <span>Ventas por métodos de pago</span>
+    </div>
+    <button
+      type="button"
+      mat-icon-button
+      mat-dialog-close
+      aria-label="Cerrar"
+      class="btn-close"
+      (click)="close()">
+      <mat-icon svgIcon="mat:close"></mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content class="dialog-body">
+    @if (filas.length === 0) {
+      <div class="state empty">No hay ventas por método de pago en este turno.</div>
+    } @else {
+      <div class="recibos-panel">
+        <div class="row-grid total-card">
+          <span class="col-info total-label">Total</span>
+          <strong class="col-total">{{
+            total | currency: 'COP' : 'symbol-narrow' : '1.0-0'
+          }}</strong>
+        </div>
+
+        <div class="row-grid header-row">
+          <span class="col-info">Medio de pago</span>
+          <span class="col-total col-total--header">Total vendido</span>
+        </div>
+
+        <div class="recibos-list">
+          @for (fila of filas; track fila.metodoPagoId) {
+            <div class="row-grid recibo-item">
+              <div class="col-info">
+                <span
+                  class="medio-nombre"
+                  [style.color]="colorDe(fila)">{{ fila.metodoPagoNombre }}</span>
+              </div>
+              <div class="col-total">
+                {{
+                  fila.totalVendido | currency: 'COP' : 'symbol-narrow' : '1.0-0'
+                }}
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-flat-button color="primary" type="button" (click)="close()">
+      Cerrar
+    </button>
+  </mat-dialog-actions>
+</div>

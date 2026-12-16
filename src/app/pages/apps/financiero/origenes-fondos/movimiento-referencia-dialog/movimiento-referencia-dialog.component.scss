@@ -36,6 +36,20 @@
   white-space: nowrap;
 }
 
+.corte-nav {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+
+.corte-nav-btn {
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+  padding: 0;
+}
+
 .headline {
   display: flex;
   flex-wrap: wrap;
@@ -45,8 +59,8 @@
 }
 
 .ref-content {
-  min-width: min(560px, 92vw);
-  max-width: 960px;
+  min-width: min(720px, 92vw);
+  max-width: 1100px;
   padding-top: 10px !important;
   padding-bottom: 4px !important;
 }
@@ -235,4 +249,212 @@
   min-height: 0 !important;
   padding: 4px 16px 8px !important;
   margin: 0 !important;
+}
+
+.vista-tabla-toggle {
+  flex: 0 0 auto;
+  height: 32px;
+
+  ::ng-deep .mat-button-toggle-label-content {
+    line-height: 28px;
+    font-size: 12px;
+    padding: 0 14px;
+  }
+}
+
+.cierre-kpis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.cierre-kpis-resto {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: auto;
+  gap: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.kpi-card--ventas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label btn'
+    'valor btn'
+    'delta btn';
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
+.kpi-card--ventas .kpi-label {
+  grid-area: label;
+}
+
+.kpi-card--ventas .kpi-valor {
+  grid-area: valor;
+  font-weight: 800;
+
+  strong {
+    font-weight: inherit;
+  }
+}
+
+.kpi-card--ventas .kpi-delta {
+  grid-area: delta;
+}
+
+.kpi-ventas-btn {
+  grid-area: btn;
+  align-self: center;
+  justify-self: end;
+  min-height: 22px;
+  height: 22px;
+  line-height: 20px;
+  padding: 0 8px !important;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: center;
+}
+
+:host ::ng-deep .kpi-ventas-btn.mat-mdc-outlined-button {
+  min-height: 22px;
+  height: 22px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.kpi-card--total {
+  border-color: rgb(var(--vex-color-primary-500) / 0.45);
+  background: rgb(var(--vex-color-primary-500) / 0.06);
+}
+
+.kpi-label {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-valor {
+  font-size: 1.05rem;
+  line-height: 1.3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+}
+
+.kpi-delta--danger {
+  color: #c62828;
+}
+
+.kpi-delta--success {
+  color: #2e7d32;
+}
+
+.kpi-delta--igual {
+  color: #757575;
+}
+
+.kpi-delta-fecha {
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.kpi-card--cartera {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-cartera-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.kpi-cartera-chart {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.cartera-pie {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  position: relative;
+  flex: 0 0 auto;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: #f7f7f7;
+  }
+}
+
+.cartera-pie-legend {
+  font-size: 0.58rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+@media (max-width: 900px) {
+  .cierre-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .cierre-kpis-resto {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

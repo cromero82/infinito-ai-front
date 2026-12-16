@@ -3,11 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { MONITOR_BUG_SECCIONES_KEY } from '../../core/bug-reporter/bug-reporter.labels';
 
 export interface ConfigurationItem {
   id: number;
   key: string;
   value: string;
+  leyenda?: string | null;
 }
 
 /** Key en configuracion_app + localStorage: panel Pagos electrónicos. */
@@ -36,6 +38,7 @@ export class ConfigurationService {
     return this.http.get<ConfigurationItem[]>(`${this.apiUrl}/obtenerTodos`).pipe(
       map(configuraciones => {
         let monitorBugSeen = false;
+        let monitorBugSeccionesSeen = false;
         let notificacionesActivaSeen = false;
         let asociacionesEgresosObligatorioSeen = false;
         for (const config of configuraciones) {
@@ -48,6 +51,10 @@ export class ConfigurationService {
               'monitor-bug',
               parseMonitorBugEnabled(config.value) ? 'true' : 'false'
             );
+          }
+          if (config.key === MONITOR_BUG_SECCIONES_KEY && config.value) {
+            monitorBugSeccionesSeen = true;
+            localStorage.setItem(MONITOR_BUG_SECCIONES_KEY, config.value);
           }
           if (config.key === KEY_NOTIFICACIONES_ACTIVA) {
             notificacionesActivaSeen = true;
@@ -79,6 +86,9 @@ export class ConfigurationService {
         }
         if (!monitorBugSeen) {
           localStorage.setItem('monitor-bug', 'false');
+        }
+        if (!monitorBugSeccionesSeen) {
+          localStorage.removeItem(MONITOR_BUG_SECCIONES_KEY);
         }
         if (!notificacionesActivaSeen) {
           localStorage.setItem(KEY_NOTIFICACIONES_ACTIVA, 'true');

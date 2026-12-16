@@ -64,6 +64,8 @@ export interface ActualizarReciboRequest {
   montoRecibido: number;
   /** Desglose de cobro (1–3). Si se omite, el BE usa metodoPagoId + total. */
   pagos?: ReciboPagoLinea[];
+  /** Origen del que sale el efectivo al bajar el total de una edición. */
+  origenFondosDevolucionId?: number;
 }
 
 @Injectable({
@@ -92,5 +94,9 @@ export class ReciboService {
       payload,
       { headers }
     );
+  }
+
+  descartarEdicion(reciboId: number): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/${reciboId}/descartar-edicion`, {});
   }
 }

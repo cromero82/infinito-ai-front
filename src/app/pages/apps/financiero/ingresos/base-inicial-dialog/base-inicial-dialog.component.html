@@ -27,7 +27,14 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Valor</mat-label>
-      <input matInput type="number" min="0.01" step="0.01" formControlName="valor" />
+      <input
+        #valorInput
+        matInput
+        type="number"
+        min="0.01"
+        step="0.01"
+        formControlName="valor"
+        (focus)="seleccionarValor($event)" />
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -52,7 +59,7 @@
     mat-flat-button
     color="primary"
     type="button"
-    [disabled]="guardando"
+    [disabled]="!puedeRegistrar"
     (click)="confirmar()">
     @if (guardando) {
       <mat-spinner diameter="18"></mat-spinner>

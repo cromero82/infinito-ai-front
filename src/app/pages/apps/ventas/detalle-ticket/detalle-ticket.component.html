@@ -290,7 +290,8 @@
       [detalles]="detalles"
       [recibo]="recibo"
       (metodoPagoSeleccionado)="onMetodoPagoSeleccionadoDesdeEdicion($event)"
-      (finalizar)="onFinalizarEdicion()">
+      (finalizar)="onFinalizarEdicion()"
+      (devolver)="onDevolverEdicion($event)">
     </edicion-ticket>
   }
 
