@@ -12,6 +12,8 @@ export interface VentaTipoCorteDto {
   totalVentasSistema?: number;
   totalEgresosSistema?: number;
   totalMovimientosSistema?: number;
+  /** Cobranzas CxC del periodo. Subconjunto de totalMovimientosSistema, expuesto aparte. */
+  totalCobranzasSistema?: number;
   totalSistema: number;
 }
 
@@ -90,7 +92,7 @@ export interface VentaTipoSearchDto {
   corteVentaId?: number;
 }
 
-export type EstadoCorteVenta = 'creada' | 'revisada' | 'eliminado';
+export type EstadoCorteVenta = 'creada' | 'revisada' | 'eliminado' | 'dividido';
 export type ModoCapturaCorte =
   | 'DECLARADO_CAJERO'
   | 'SOLO_VISIBLE'
@@ -134,6 +136,18 @@ export interface CorteVentaSearchItemDto {
   totalSistema: number;
   /** Σ tickets cobrados. Fuente de verdad para dashboard Ingresos. */
   totalVentasSistema?: number;
+  /** Snapshot de indicadores al registrar (migración 74). Nulos en cortes viejos. */
+  kpiVentasTurno?: number | null;
+  kpiEfectivoDisponible?: number | null;
+  kpiMediosElectronicos?: number | null;
+  kpiTotalDisponible?: number | null;
+  kpiCartera?: number | null;
+  kpiCarteraCobrada?: number | null;
+  kpiVentasTurnoDelta?: number | null;
+  kpiVentasTurnoReferenciaFecha?: string | null;
+  kpiVentasTurnoDireccion?: 'SUBE' | 'BAJA' | 'IGUAL' | null;
+  kpiCarteraDeltaPct?: number | null;
+  kpiCarteraDireccion?: 'SUBE' | 'BAJA' | 'IGUAL' | null;
   ventasTipo: VentaTipoSearchDto[];
   detalles?: CorteVentaDetalleDto[];
   estado: EstadoCorteVenta;
@@ -145,6 +159,13 @@ export interface CorteVentaSearchItemDto {
   actual: boolean;
 }
 
+export interface CorteKpiReferenciaDto {
+  kpiCarteraAnterior?: number | null;
+  kpiCarteraAnteriorFecha?: string | null;
+  kpiVentasTurnoReferencia?: number | null;
+  kpiVentasTurnoReferenciaFecha?: string | null;
+}
+
 /**
  * Parámetros para consultar el rango de corte de ventas
  */
@@ -153,6 +174,8 @@ export interface ConsultarRangoParams {
   fechaFin: string; // Formato ISO: YYYY-MM-DDTHH:mm:ss
   ultimoCorte: boolean;
   actual: boolean;
+  /** Corte que se divide: no entra al piso de solape. */
+  excluirCorteId?: number;
 }
 
 /**
@@ -190,6 +213,34 @@ export interface DetalleRevisionRequest {
   motivoDesfaseId?: number | null;
   revisionEstado: 'OK' | 'SUGERENCIA';
   revisionComentario?: string | null;
+}
+
+export interface DividirCorteParticionDto {
+  fechaDesde: string;
+  fechaHasta: string;
+  montoCajaMenor?: number;
+  montoCajaGeneral?: number;
+}
+
+export interface DividirCorteRequestDto {
+  motivo: string;
+  particiones: DividirCorteParticionDto[];
+}
+
+export interface DividirCorteResultDto {
+  ok: boolean;
+  correccionId: number;
+  tipo: 'SPLIT' | 'EDICION';
+  corteOriginalId: number;
+  cortesNuevosIds: number[];
+}
+
+export interface DistribucionOriginalCorteDto {
+  corteVentaId: number;
+  cajaMenorId: number;
+  montoCajaMenor: number;
+  cajaGeneralId: number;
+  montoCajaGeneral: number;
 }
 
 /**
@@ -502,6 +553,9 @@ export class CorteVentaService {
       .set('fechaFin', params.fechaFin)
       .set('ultimoCorte', String(params.ultimoCorte))
       .set('actual', String(params.actual));
+    if (params.excluirCorteId != null) {
+      httpParams = httpParams.set('excluirCorteId', String(params.excluirCorteId));
+    }
 
     return this.http.get<ConsultarRangoCorteDto>(`${this.apiUrl}/consultar-rango`, {
       headers,
@@ -596,6 +650,10 @@ export class CorteVentaService {
     });
   }
 
+  kpiReferencia(): Observable<CorteKpiReferenciaDto> {
+    return this.http.get<CorteKpiReferenciaDto>(`${this.apiUrl}/kpi-referencia`);
+  }
+
   finalizarRevision(
     id: number,
     detalles: DetalleRevisionRequest[]
@@ -614,5 +672,26 @@ export class CorteVentaService {
       Accept: 'application/json'
     });
     return this.http.delete<void>(`${this.apiUrl}/${id}`, { headers });
+  }
+
+  /**
+   * Divide (SPLIT) o edita (traza EDICION) un corte de ventas mal generado.
+   * 1 partición = editor (no toca el ledger); 2+ particiones = SPLIT completo.
+   */
+  dividir(id: number, request: DividirCorteRequestDto): Observable<DividirCorteResultDto> {
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    });
+    return this.http.post<DividirCorteResultDto>(`${this.apiUrl}/${id}/dividir`, request, {
+      headers
+    });
+  }
+
+  /** Monto originalmente distribuido a Caja Menor/General por este corte (para el asistente Dividir). */
+  obtenerDistribucionOriginal(id: number): Observable<DistribucionOriginalCorteDto> {
+    return this.http.get<DistribucionOriginalCorteDto>(
+      `${this.apiUrl}/${id}/distribucion-original`
+    );
   }
 }

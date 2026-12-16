@@ -11,7 +11,49 @@
       @if (fechaTitulo) {
         <span class="fecha-titulo-badge">{{ fechaTitulo }}</span>
       }
+      @if (hayNavegacionCortes) {
+        <span
+          class="corte-nav"
+          (click)="$event.stopPropagation()"
+          (mousedown)="$event.stopPropagation()"
+          (touchstart)="$event.stopPropagation()">
+          <button
+            mat-icon-button
+            type="button"
+            class="corte-nav-btn"
+            [disabled]="!puedeCorteAnterior"
+            matTooltip="Corte anterior"
+            aria-label="Corte anterior"
+            (click)="irCorteAnterior()">
+            <mat-icon svgIcon="mat:chevron_left"></mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="corte-nav-btn"
+            [disabled]="!puedeCorteSiguiente"
+            matTooltip="Siguiente corte"
+            aria-label="Siguiente corte"
+            (click)="irCorteSiguiente()">
+            <mat-icon svgIcon="mat:chevron_right"></mat-icon>
+          </button>
+        </span>
+      }
     </h2>
+    @if (vista === 'corte') {
+      <mat-button-toggle-group
+        [value]="vistaTabla"
+        appearance="legacy"
+        class="vista-tabla-toggle"
+        aria-label="Vista de la tabla"
+        (change)="onVistaTablaChange($event.value)"
+        (click)="$event.stopPropagation()"
+        (mousedown)="$event.stopPropagation()"
+        (touchstart)="$event.stopPropagation()">
+        <mat-button-toggle value="compacta">Compacta</mat-button-toggle>
+        <mat-button-toggle value="extendida">Extendida</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
     <span class="solo-lectura-badge">Solo lectura</span>
     <button
       class="text-secondary"
@@ -105,10 +147,110 @@
           }
         </dl>
 
+        @if (hayKpis) {
+          <div class="cierre-kpis">
+            <div class="kpi-card kpi-card--ventas">
+              <span class="kpi-label">{{ labelVentasTurno }}</span>
+              <span class="kpi-valor">
+                <strong>{{
+                  kpiVentasTurno | currency: 'COP':'symbol-narrow':'1.0-0'
+                }}</strong>
+              </span>
+              @if (hayVentasDelta && ventasReferenciaFecha) {
+                <span class="kpi-delta {{ claseDelta(ventasDireccion) }}">
+                  <mat-icon [svgIcon]="iconoDelta(ventasDireccion)"></mat-icon>
+                  <span class="kpi-delta-fecha">{{
+                    ventasReferenciaFecha | date: 'dd/MM'
+                  }}</span>
+                  <span class="kpi-delta-valor">
+                    {{ signoDelta(ventasDelta)
+                    }}{{
+                      abs(ventasDelta)
+                        | currency: 'COP':'symbol-narrow':'1.0-0'
+                    }}
+                  </span>
+                </span>
+              }
+              <button
+                mat-stroked-button
+                type="button"
+                class="kpi-ventas-btn"
+                (click)="abrirVentasPorMetodo()">
+                Ver detalles
+              </button>
+            </div>
+            <div class="cierre-kpis-resto">
+              <div class="kpi-card">
+                <span class="kpi-label">{{ labelEfectivoDisponible }}</span>
+                <span class="kpi-valor">{{
+                  kpiEfectivoDisponible | currency: 'COP':'symbol-narrow':'1.0-0'
+                }}</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">{{ labelMediosElectronicos }}</span>
+                <span class="kpi-valor">{{
+                  kpiMediosElectronicos | currency: 'COP':'symbol-narrow':'1.0-0'
+                }}</span>
+              </div>
+              <div class="kpi-card kpi-card--cartera">
+                <div class="kpi-cartera-text">
+                  <span class="kpi-label">{{ labelCartera }}</span>
+                  <span class="kpi-valor">{{
+                    kpiCartera | currency: 'COP':'symbol-narrow':'1.0-0'
+                  }}</span>
+                  @if (hayCarteraDelta) {
+                    <span class="kpi-delta {{ claseDelta(carteraDireccion, true) }}">
+                      <mat-icon [svgIcon]="iconoDelta(carteraDireccion)"></mat-icon>
+                      <span class="kpi-delta-valor">
+                        {{ signoDelta(
+                          carteraDireccion === 'BAJA' ? -carteraDeltaPct : carteraDeltaPct
+                        ) }}{{ carteraDeltaPct | number: '1.1-1' }} %
+                      </span>
+                    </span>
+                  }
+                </div>
+                <div class="kpi-cartera-chart">
+                  <div
+                    class="cartera-pie"
+                    [style.background]="carteraPieStyle"
+                    [attr.aria-label]="
+                      'Cobrada ' +
+                      carteraCobradaPct +
+                      ' %, pendiente ' +
+                      carteraPendientePct +
+                      ' %'
+                    "></div>
+                  <span class="cartera-pie-legend">
+                    {{ carteraCobradaPct }} / {{ carteraPendientePct }} %
+                  </span>
+                </div>
+              </div>
+              <div class="kpi-card kpi-card--total">
+                <span class="kpi-label">{{ labelTotalDisponible }}</span>
+                <span class="kpi-valor">{{
+                  kpiTotalDisponible | currency: 'COP':'symbol-narrow':'1.0-0'
+                }}</span>
+              </div>
+            </div>
+          </div>
+        }
+
         @if (detallesCorte.length) {
           <h3 class="sub-title">Detalle por medio de pago</h3>
           <div class="detalle-table-wrap">
             <table mat-table [dataSource]="detallesCorte" class="detalle-table">
+              <colgroup>
+                <col class="col-metodo" />
+                @if (!esVistaCompacta) {
+                  <col class="col-base" />
+                  <col class="col-ventas" />
+                  <col class="col-egresos" />
+                  <col class="col-movimientos" />
+                }
+                <col class="col-neto" />
+                <col class="col-real" />
+                <col class="col-desfase" />
+              </colgroup>
               <ng-container matColumnDef="metodo">
                 <th mat-header-cell *matHeaderCellDef>Medio</th>
                 <td mat-cell *matCellDef="let d">
@@ -156,10 +298,12 @@
                 <td mat-footer-cell *matFooterCellDef></td>
               </ng-container>
               <ng-container matColumnDef="sistema">
-                <th mat-header-cell *matHeaderCellDef>Esperado</th>
+                <th mat-header-cell *matHeaderCellDef>
+                  {{ esVistaCompacta ? 'Sistema' : 'Esperado' }}
+                </th>
                 <td mat-cell *matCellDef="let d">
                   {{
-                    d.totalSistema ?? 0
+                    sistemaMostrado(d)
                       | currency: 'COP':'symbol-narrow':'1.0-0'
                   }}
                 </td>
@@ -172,14 +316,14 @@
               </ng-container>
               <ng-container matColumnDef="real">
                 <th mat-header-cell *matHeaderCellDef class="col-fisico">
-                  Contado
+                  Real
                 </th>
                 <td mat-cell *matCellDef="let d" class="col-fisico">
                   <div class="contado-cell">
                     <span>{{
-                      d.total ?? 0 | currency: 'COP':'symbol-narrow':'1.0-0'
+                      realMostrado(d) | currency: 'COP':'symbol-narrow':'1.0-0'
                     }}</span>
-                    @if (esFilaEfectivo(d)) {
+                    @if (esFilaEfectivo(d) && !esVistaCompacta) {
                       <div class="efectivo-base-hint">
                         <span class="efectivo-base-label">Efectivo - Base</span>
                         <span class="efectivo-base-valor">{{

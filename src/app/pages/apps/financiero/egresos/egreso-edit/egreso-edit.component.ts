@@ -328,34 +328,8 @@ export class EgresoEditComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   get advertenciaSaldoOrigen(): string | null {
-    if (this.modoEstricto || this.isFormalizarMode) {
-      return null;
-    }
-    const ids = this.origenIdsSeleccionados;
-    const total = this.valorEgresoNumero;
-    if (!ids.length || total <= 0) {
-      return null;
-    }
-    const msgs: string[] = [];
-    for (const id of ids) {
-      const origen = this.origenesArbol.find((o) => o.id === id);
-      if (!origen) {
-        continue;
-      }
-      const valor = ids.length === 1 ? total : this.parseCurrency(this.origenMontos.get(id));
-      if (valor <= 0) {
-        continue;
-      }
-      const saldo = this.saldoParcial(origen);
-      if (saldo < valor) {
-        msgs.push(
-          `Saldo parcial insuficiente en «${origen.nombre}» (${this.formatSaldo(saldo)}). Se permitirá en modo flexible.`
-        );
-      } else if (saldo === 0) {
-        msgs.push(`«${origen.nombre}» está en $0 (total parcial). Revise antes de egresar.`);
-      }
-    }
-    return msgs.length ? msgs.join(' ') : null;
+    const { avisos } = this.evaluarSaldosOrigen();
+    return avisos.length ? avisos.join(' ') : null;
   }
 
   get mostrarValorPreviewSuffix(): boolean {
@@ -380,6 +354,9 @@ export class EgresoEditComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.formalizarData || this.isEditMode) {
       return false;
     }
+    if (this.evaluarSaldosOrigen().bloqueaFisico) {
+      return true;
+    }
     if (
       this.asociacionEgresoObligatoria &&
       this.requiereMatchPagoLinea &&
@@ -388,6 +365,47 @@ export class EgresoEditComponent implements OnInit, OnDestroy, AfterViewInit {
       return true;
     }
     return false;
+  }
+
+  /** Flexible no cubre efectivo físico: esa salida se bloquea si el saldo no alcanza. */
+  private evaluarSaldosOrigen(): { avisos: string[]; bloqueaFisico: boolean } {
+    const avisos: string[] = [];
+    let bloqueaFisico = false;
+    if (this.modoEstricto || this.isFormalizarMode) {
+      return { avisos, bloqueaFisico };
+    }
+    const ids = this.origenIdsSeleccionados;
+    const total = this.valorEgresoNumero;
+    if (!ids.length || total <= 0) {
+      return { avisos, bloqueaFisico };
+    }
+    for (const id of ids) {
+      const origen = this.origenesArbol.find((o) => o.id === id);
+      if (!origen) {
+        continue;
+      }
+      const valor = ids.length === 1 ? total : this.parseCurrency(this.origenMontos.get(id));
+      if (valor <= 0) {
+        continue;
+      }
+      const saldo = this.saldoParcial(origen);
+      const fisico = (origen.naturaleza || '').toUpperCase() === 'FISICA';
+      if (saldo < valor) {
+        if (fisico) {
+          bloqueaFisico = true;
+          avisos.push(
+            `Saldo insuficiente en «${origen.nombre}» (${this.formatSaldo(saldo)}). El efectivo físico exige saldo suficiente.`
+          );
+        } else {
+          avisos.push(
+            `Saldo parcial insuficiente en «${origen.nombre}» (${this.formatSaldo(saldo)}). Se permitirá en modo flexible.`
+          );
+        }
+      } else if (!fisico && saldo === 0) {
+        avisos.push(`«${origen.nombre}» está en $0 (total parcial). Revise antes de egresar.`);
+      }
+    }
+    return { avisos, bloqueaFisico };
   }
 
   ngOnInit() {

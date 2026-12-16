@@ -5,6 +5,7 @@
         <button
           type="button"
           class="metodo-pago-btn"
+          [attr.id]="idAcceso(metodo.descripcion) || null"
           mat-icon-button
           disableRipple
           [matTooltip]="metodo.descripcion"

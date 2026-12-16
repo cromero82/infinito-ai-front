@@ -42,7 +42,7 @@ import {
   MetodoPagoDto
 } from '../service/metodo-pago.service';
 import { Subject, of, Observable, EMPTY } from 'rxjs';
-import { takeUntil, debounceTime, switchMap, catchError, skip } from 'rxjs/operators';
+import { takeUntil, debounceTime, distinctUntilChanged, switchMap, catchError, skip, map } from 'rxjs/operators';
 import { AuthService } from '../../../../auth/service/auth.service';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { AsyncPipe } from '@angular/common';
@@ -60,6 +60,11 @@ import {
   RestaurarTicketDialogResult
 } from './restaurar-ticket-dialog.component';
 import {
+  AnularVentaDialogComponent,
+  AnularVentaDialogData,
+  AnularVentaDialogResult
+} from './anular-venta-dialog.component';
+import {
   TicketProductosDialogComponent,
   TicketProductosDialogData
 } from '../ticket-productos-dialog/ticket-productos-dialog.component';
@@ -67,6 +72,11 @@ import {
   esNotificacionConfirmada,
   labelNotificacionElectronica
 } from '../util/notificacion-electronica-ticket.util';
+import {
+  isLikelyProductBarcodeDigits,
+  resolveProductSearchTerm
+} from '../util/barcode-scan.util';
+import { ordenarResultadosSelectorProductos } from '../util/ordenar-resultados-selector-productos';
 
 @Component({
   selector: 'vex-historial-ventas',
@@ -112,6 +122,9 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
   productoFilterCtrl = new FormControl<string>('', { nonNullable: true });
   productosFiltrados: Producto[] = [];
   productoIdSeleccionado: number | null = null;
+  coincidirTodaPalabraIndividual = false;
+  private nombreProductoSeleccionado = '';
+  private readonly productoSearchSize = 20;
   historialRecibos: HistorialReciboDto[] = [];
   loading = false;
   loadingMore = false;
@@ -260,21 +273,59 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
     this.productoFilterCtrl.valueChanges
       .pipe(
         takeUntil(this.destroy$),
-        debounceTime(300),
+        debounceTime(400),
+        distinctUntilChanged(),
         switchMap((query) => {
-          const q = (typeof query === 'string' ? query : '').trim();
-          if (q.length < 2) {
+          if (typeof query !== 'string') {
             return of([]);
           }
-          return this.relationalProductService.getProducts(q, 0, 15, true).pipe(
-            catchError(() => of({ content: [] }))
-          );
+          if (
+            this.productoIdSeleccionado &&
+            query !== this.nombreProductoSeleccionado
+          ) {
+            this.productoIdSeleccionado = null;
+            this.nombreProductoSeleccionado = '';
+            this.reloadFromFilters();
+          }
+          const resolved = resolveProductSearchTerm(query);
+          if (resolved.rejected || !resolved.term) {
+            return of([]);
+          }
+          return this.consultarProductosFiltro(resolved.term);
         })
       )
-      .subscribe((result) => {
-        const content = Array.isArray(result) ? result : (result as any)?.content ?? [];
+      .subscribe((content) => {
         this.productosFiltrados = content;
       });
+  }
+
+  private consultarProductosFiltro(term: string): Observable<Producto[]> {
+    const porCodigoBarras = isLikelyProductBarcodeDigits(term);
+    const consulta$ =
+      !porCodigoBarras && !this.coincidirTodaPalabraIndividual
+        ? this.relationalProductService.busquedaPorFiltros(
+            {
+              filtros: [],
+              page: 0,
+              size: this.productoSearchSize,
+              campoOrdenamiento: 'totalVentas',
+              orden: 'desc'
+            },
+            term
+          )
+        : this.relationalProductService.getProducts(
+            term,
+            0,
+            this.productoSearchSize,
+            false,
+            this.coincidirTodaPalabraIndividual
+          );
+    return consulta$.pipe(
+      map((resp) =>
+        ordenarResultadosSelectorProductos(resp?.content ?? [], term)
+      ),
+      catchError(() => of([]))
+    );
   }
 
   private reloadFromFilters(): void {
@@ -362,7 +413,7 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
 
     const estado = this.estadosRecibos.find((e) => {
       if (filter === 'pagado') {
-        return e.sigla === 'P';
+        return e.sigla === 'PAG';
       } else if (filter === 'anulados') {
         return e.sigla === 'AN';
       }
@@ -452,6 +503,7 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
   onProductoSelected(event: any): void {
     const producto: Producto = event.option.value;
     this.productoIdSeleccionado = producto.id ?? null;
+    this.nombreProductoSeleccionado = producto.nombre ?? '';
     this.productoFilterCtrl.setValue(producto.nombre, { emitEvent: false });
     this.reloadFromFilters();
   }
@@ -463,8 +515,28 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
 
   clearProductoFilter(): void {
     this.productoIdSeleccionado = null;
+    this.nombreProductoSeleccionado = '';
+    this.productosFiltrados = [];
     this.productoFilterCtrl.setValue('', { emitEvent: false });
     this.reloadFromFilters();
+  }
+
+  toggleCoincidirTodaPalabra(event?: Event): void {
+    event?.stopPropagation();
+    event?.preventDefault();
+    this.coincidirTodaPalabraIndividual = !this.coincidirTodaPalabraIndividual;
+    const raw = this.productoFilterCtrl.value ?? '';
+    if (typeof raw !== 'string') {
+      return;
+    }
+    const resolved = resolveProductSearchTerm(raw);
+    if (!resolved.rejected && resolved.term) {
+      this.consultarProductosFiltro(resolved.term)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe((content) => {
+          this.productosFiltrados = content;
+        });
+    }
   }
 
   /** Etiqueta corta del medio en la lista (Mixto o nombre del dominio). */
@@ -754,12 +826,24 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
     );
   }
 
+  private mensajeBloqueo(err: unknown, fallback: string): string {
+    const error = (err as {
+      error?: { message?: unknown; errores?: { descripcionError?: unknown }[] };
+    })?.error;
+    const message = error?.message;
+    if (typeof message === 'string' && message.trim()) {
+      return message.trim();
+    }
+    const desc = error?.errores?.[0]?.descripcionError;
+    return typeof desc === 'string' && desc.trim() ? desc.trim() : fallback;
+  }
+
   isReciboPagado(): boolean {
     const recibo = this.getSelectedRecibo();
     if (!recibo) {
       return false;
     }
-    const estadoPagado = this.estadosRecibos.find((e) => e.sigla === 'P');
+    const estadoPagado = this.estadosRecibos.find((e) => e.sigla === 'PAG');
     if (!estadoPagado) {
       return false;
     }
@@ -791,15 +875,37 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const dialogRef = this.dialog.open<
+      AnularVentaDialogComponent,
+      AnularVentaDialogData,
+      AnularVentaDialogResult | undefined
+    >(AnularVentaDialogComponent, {
+      width: '420px',
+      data: { total: Number(recibo.total) }
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result?.origenFondosId) {
+        return;
+      }
+      this.ejecutarAnulacion(recibo, estadoAnulado.id, result.origenFondosId);
+    });
+  }
+
+  private ejecutarAnulacion(
+    recibo: HistorialReciboDto,
+    estadoAnuladoId: number,
+    origenFondosId: number
+  ): void {
     this.anulandoRecibo = true;
 
-    // Send all required fields with updated estadoId (sesionId goes as query parameter)
     const updatePayload = {
       clienteId: recibo.clienteId,
-      estadoId: estadoAnulado.id,
+      estadoId: estadoAnuladoId,
       metodoPagoId: recibo.metodoPagoId,
       total: recibo.total,
-      montoRecibido: recibo.total // Al anular, montoRecibido es igual al total
+      montoRecibido: recibo.total,
+      origenFondosDevolucionId: origenFondosId
     };
 
     this.historialReciboService
@@ -851,6 +957,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error anulando recibo', err);
+          this.snackBar.open(
+            this.mensajeBloqueo(err, 'No se pudo anular la venta'),
+            'Cerrar',
+            { duration: 7000 }
+          );
           this.anulandoRecibo = false;
         }
       });
@@ -906,9 +1017,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             console.error('Error restaurando ticket', err);
-            this.snackBar.open('No se pudo restaurar el ticket', 'Cerrar', {
-              duration: 5000
-            });
+            this.snackBar.open(
+              this.mensajeBloqueo(err, 'No se pudo restaurar el ticket'),
+              'Cerrar',
+              { duration: 7000 }
+            );
             this.restaurandoTicket = false;
           }
         });
@@ -990,6 +1103,11 @@ export class HistorialVentasComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error volviendo a editar recibo', err);
+          this.snackBar.open(
+            this.mensajeBloqueo(err, 'No se pudo volver a editar la venta'),
+            'Cerrar',
+            { duration: 7000 }
+          );
           this.volviendoAEditar = false;
         }
       });

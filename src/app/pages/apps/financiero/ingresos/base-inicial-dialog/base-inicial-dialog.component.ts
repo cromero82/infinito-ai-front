@@ -1,4 +1,12 @@
-import { Component, Inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  Inject,
+  OnDestroy,
+  OnInit,
+  ViewChild
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
@@ -18,7 +26,9 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { finalize } from 'rxjs/operators';
+import { Subject } from 'rxjs';
+import { finalize, takeUntil } from 'rxjs/operators';
+import { ConfigurationService } from '../../../../../auth/service/configuration.service';
 import {
   BaseInicialPendienteDto,
   CorteVentaService
@@ -49,9 +59,13 @@ export interface BaseInicialDialogResult {
   templateUrl: './base-inicial-dialog.component.html',
   styleUrl: './base-inicial-dialog.component.scss'
 })
-export class BaseInicialDialogComponent {
+export class BaseInicialDialogComponent implements OnInit, OnDestroy {
+  @ViewChild('valorInput', { read: ElementRef })
+  valorInput?: ElementRef<HTMLInputElement>;
+
   form: FormGroup;
   guardando = false;
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
     private fb: FormBuilder,
@@ -61,6 +75,7 @@ export class BaseInicialDialogComponent {
     >,
     @Inject(MAT_DIALOG_DATA) public data: BaseInicialDialogData,
     private corteVentaService: CorteVentaService,
+    private configurationService: ConfigurationService,
     private snackBar: MatSnackBar
   ) {
     this.form = this.fb.group({
@@ -70,11 +85,59 @@ export class BaseInicialDialogComponent {
     });
   }
 
+  ngOnInit(): void {
+    this.configurationService
+      .obtenerBaseEfectivoSugerida()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(({ valor, encontrada }) => {
+        const ctrl = this.form.get('valor');
+        if (!ctrl || ctrl.dirty || !encontrada || valor < 0.01) {
+          return;
+        }
+        ctrl.setValue(valor);
+        setTimeout(() => this.seleccionarSiActivo());
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  get puedeRegistrar(): boolean {
+    return !this.guardando && (this.form.get('valor')?.valid ?? false);
+  }
+
+  @HostListener('document:keydown.enter', ['$event'])
+  onEnter(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.confirmar();
+  }
+
+  seleccionarValor(event: FocusEvent): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) {
+      return;
+    }
+    setTimeout(() => input.select());
+  }
+
+  private seleccionarSiActivo(): void {
+    const input = this.valorInput?.nativeElement;
+    if (input && document.activeElement === input) {
+      input.select();
+    }
+  }
+
   cancelar(): void {
     this.dialogRef.close({ confirmada: false });
   }
 
   confirmar(): void {
+    if (this.guardando) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

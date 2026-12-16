@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { MONITOR_BUG_SECCIONES_KEY } from './bug-reporter.labels';
 
 export interface CapturedRequest {
   id: number;
@@ -32,8 +33,25 @@ export class BugReporterService {
   private requests: CapturedRequest[] = [];
   private nextId = 1;
   private maxEntries = 200;
+  /** >0 mientras el modal de detalle está visible: no se almacenan HAR. */
+  private captureSuspended = 0;
+
+  /** Pausa el almacenamiento de peticiones (interceptor y `addManual`). */
+  suspendCapture(): void {
+    this.captureSuspended++;
+  }
+
+  /** Reanuda el almacenamiento. Empareja cada `suspendCapture`. */
+  resumeCapture(): void {
+    if (this.captureSuspended > 0) {
+      this.captureSuspended--;
+    }
+  }
 
   add(request: Omit<CapturedRequest, 'id'>): void {
+    if (this.captureSuspended > 0) {
+      return;
+    }
     const entry: CapturedRequest = { id: this.nextId++, ...request };
     // No persistir durationMs si viene en 0/undefined por spreads previos.
     if (entry.durationMs == null) {
@@ -131,13 +149,14 @@ export class BugReporterService {
   }
 
   exportJson(route: string): BugReport {
-    return {
+    const report: BugReport = {
       exportedAt: new Date().toISOString(),
       user: typeof localStorage !== 'undefined' ? localStorage.getItem('user-nombre') : null,
       route,
       userAgent: navigator.userAgent,
       requests: this.getAll().map((r) => sanitizeCapturedRequest(r))
     };
+    return applyExportTrazabilidad(report);
   }
 
   /** JSON del reporte listo para pegar. Compacto = una línea (sin indentar). */
@@ -174,6 +193,113 @@ function omitNoiseHeaders(
   }
   for (const [key, value] of Object.entries(headers)) {
     if (OMITTED_HEADER_NAMES.has(key.toLowerCase())) {
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+interface SeccionTrazable {
+  trazable?: unknown;
+}
+
+function readMonitorSecciones(): Record<string, SeccionTrazable> | null {
+  if (typeof localStorage === 'undefined') {
+    return null;
+  }
+  const raw = localStorage.getItem(MONITOR_BUG_SECCIONES_KEY);
+  if (raw == null || !String(raw).trim()) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as Record<string, SeccionTrazable>;
+  } catch {
+    return null;
+  }
+}
+
+function findSeccionFlag(
+  config: Record<string, SeccionTrazable>,
+  path: string
+): SeccionTrazable | undefined {
+  if (Object.prototype.hasOwnProperty.call(config, path)) {
+    return config[path];
+  }
+  const lower = path.toLowerCase();
+  for (const key of Object.keys(config)) {
+    if (key.toLowerCase() === lower) {
+      return config[key];
+    }
+  }
+  return undefined;
+}
+
+/** `null` = la sección no está en la config (se conserva). */
+function seccionTrazable(flag: SeccionTrazable | undefined): boolean | null {
+  if (flag == null) {
+    return null;
+  }
+  return flag.trazable === true;
+}
+
+/**
+ * Recorta el JSON completo del portapapeles.
+ * `requests.*` se aplica a cada petición; el nombre del header no distingue mayúsculas.
+ * Una ruta ausente en la config se conserva. `trazable !== true` se omite
+ * (y no se recorren sus hijos).
+ */
+function applyExportTrazabilidad(report: BugReport): BugReport {
+  const config = readMonitorSecciones();
+  if (!config) {
+    return report;
+  }
+  return filterExportObject(
+    report as unknown as Record<string, unknown>,
+    '',
+    config
+  ) as unknown as BugReport;
+}
+
+/** Misma regla `requests.*` sobre una petición, para el panel Editar. */
+export function applyRequestTrazabilidad(entry: CapturedRequest): CapturedRequest {
+  const config = readMonitorSecciones();
+  if (!config) {
+    return entry;
+  }
+  return filterExportObject(
+    entry as unknown as Record<string, unknown>,
+    'requests',
+    config
+  ) as unknown as CapturedRequest;
+}
+
+function filterExportObject(
+  source: Record<string, unknown>,
+  prefix: string,
+  config: Record<string, SeccionTrazable>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (seccionTrazable(findSeccionFlag(config, path)) === false) {
+      continue;
+    }
+    const value = source[key];
+    if (path === 'requests' && Array.isArray(value)) {
+      out[key] = value.map((item) =>
+        item && typeof item === 'object' && !Array.isArray(item)
+          ? filterExportObject(item as Record<string, unknown>, 'requests', config)
+          : item
+      );
+      continue;
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out[key] = filterExportObject(value as Record<string, unknown>, path, config);
       continue;
     }
     out[key] = value;

@@ -1,0 +1,26 @@
+.ajustes-content {
+  min-width: min(640px, 86vw);
+  padding-top: 8px;
+}
+
+.campo {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.estado {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.vacio,
+.error {
+  margin: 8px 0 16px;
+  font-size: 13px;
+}
+
+.error {
+  color: #c62828;
+}

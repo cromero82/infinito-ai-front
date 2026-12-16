@@ -114,7 +114,7 @@ export class TicketsSinCorteDialogComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (estados: EstadoReciboDto[]) => {
-          this.estadoPagadoId = estados.find((e) => e.sigla === 'P')?.id;
+          this.estadoPagadoId = estados.find((e) => e.sigla === 'PAG')?.id;
           this.loadPage(true);
         },
         error: () => {
